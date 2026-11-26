@@ -1,0 +1,30 @@
+# 🧠 Palestra di logica
+
+Esercizi di ragionamento logico per la scuola primaria, in due percorsi:
+
+| Percorso | Giochi |
+|---|---|
+| **Prima** (6 anni) — per immagini, con lettura ad alta voce | Cosa viene dopo? · Trova l'intruso · Più o meno? · Il numero che manca · Prima e dopo · La griglia magica |
+| **Quarta** (9 anni) | Successioni · Sudoku 4×4 e 6×6 · Il detective · Si può sapere? · Analogie · Quanto vale? · Il robot |
+
+## Come funziona
+
+- Ogni gioco ha **3 livelli**: si sale dopo 3 esercizi giusti di fila al primo colpo, si scende dopo un esercizio non risolto.
+- Gli **aiutini** arrivano uno alla volta (anche da soli dopo un errore); la soluzione compare solo alla fine, con il ragionamento spiegato.
+- L'**allenamento misto** (8 esercizi) dà più spazio ai giochi dove si sbaglia di più.
+- La pagina **Per i genitori** mostra per ogni gioco livello, esercizi fatti, percentuale di perfetti e non risolti, e cosa rinforzare.
+- I progressi stanno **solo nel browser** del dispositivo (localStorage): nessun account, nessun dato inviato.
+
+Successioni, sudoku, bilance, robot, sequenze, griglie e confronti sono generati a caso, quindi sono sempre nuovi. Detective, vero/falso e analogie sono scritti a mano in `js/data.js`.
+
+## Uso
+
+Pagina statica, senza build: basta aprire `index.html` o pubblicarla con GitHub Pages.
+Le classi (etichette, emoji, colori) si cambiano in cima a `js/app.js` (lista `KIDS`).
+
+## Collaudi
+
+```bash
+node tests/generators.test.js            # 2000 esercizi per gioco e livello: risposte valide, sudoku a soluzione unica, percorsi del robot
+python tests/smoke_cdp.py                # Chromium headless: tutti i giochi, risposte giuste e sbagliate, layout a 390 px, nessun errore in console
+```

@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+"""Collaudo in Chromium headless: tutte le schede, percorsi giusti e sbagliati, layout mobile, prove PNG.
+Uso: /usr/local/lib/hermes-agent/venv/bin/python tests/smoke_cdp.py"""
+import asyncio, base64, json, pathlib, subprocess, sys, tempfile, time, urllib.request
+import websockets
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+CHROME = str(next(pathlib.Path('/root/.hermes/tools').glob('chromium-*/chrome-linux64/chrome')))
+URL = (ROOT / 'index.html').as_uri()
+OUT = ROOT / 'tests' / 'out'; OUT.mkdir(exist_ok=True)
+
+class CDP:
+    def __init__(s, ws): s.ws, s.i, s.events = ws, 0, []
+    async def send(s, m, p=None):
+        s.i += 1; i = s.i
+        await s.ws.send(json.dumps({'id': i, 'method': m, 'params': p or {}}))
+        while True:
+            msg = json.loads(await asyncio.wait_for(s.ws.recv(), 60))
+            if msg.get('id') == i:
+                if 'error' in msg: raise RuntimeError(f"{m}: {msg['error']}")
+                return msg.get('result', {})
+            s.events.append(msg)
+    async def ev(s, expr):
+        r = await s.send('Runtime.evaluate', {'expression': expr, 'awaitPromise': True, 'returnByValue': True, 'userGesture': True})
+        if r.get('exceptionDetails'): raise RuntimeError(json.dumps(r['exceptionDetails'])[:900])
+        v = r['result'].get('value'); return json.loads(v) if isinstance(v, str) and v[:1] in '{[' else v
+    async def shot(s, name):
+        r = await s.send('Page.captureScreenshot', {'format': 'png', 'captureBeyondViewport': True})
+        (OUT / name).write_bytes(base64.b64decode(r['data'])); return str(OUT / name)
+
+checks = []
+def ok(n, c, x=''):
+    checks.append((n, bool(c), x)); print(('PASS ' if c else 'FAIL ') + n + (f'  [{x}]' if x else ''))
+
+LAYOUT = r"""(() => {
+  const vw = window.innerWidth, sw = document.documentElement.scrollWidth;
+  const small = [...document.querySelectorAll('button:not(.link):not(:disabled), input')].filter(b => b.offsetParent)
+    .map(b => b.getBoundingClientRect()).filter(r => r.height < 44 || r.width < 40).length;
+  return JSON.stringify({vw, sw, small});
+})()"""
+
+async def main():
+    udd = tempfile.mkdtemp(prefix='logica-', dir='/root/.hermes/cache/scratch')
+    p = subprocess.Popen([CHROME, '--headless=new', '--no-sandbox', '--disable-gpu', '--hide-scrollbars',
+                          '--remote-debugging-port=0', f'--user-data-dir={udd}', URL], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        f = pathlib.Path(udd) / 'DevToolsActivePort'
+        for _ in range(80):
+            if f.exists() and f.read_text().strip(): break
+            time.sleep(.25)
+        port = int(f.read_text().split()[0])
+        for _ in range(40):
+            pages = json.load(urllib.request.urlopen(f'http://127.0.0.1:{port}/json/list'))
+            ws = [t['webSocketDebuggerUrl'] for t in pages if t.get('type') == 'page' and 'index.html' in t.get('url', '')]
+            if ws: break
+            time.sleep(.25)
+        async with websockets.connect(ws[0], max_size=50_000_000) as w:
+            c = CDP(w)
+            for d in ('Runtime.enable', 'Page.enable', 'Log.enable'): await c.send(d)
+            await c.send('Emulation.setDeviceMetricsOverride', {'width': 390, 'height': 844, 'deviceScaleFactor': 2, 'mobile': True})
+            await c.ev("localStorage.clear(); location.reload(); 1"); await asyncio.sleep(1)
+            ok('home con 2 classi', await c.ev("document.querySelectorAll('.kid-card').length") == 2)
+            await c.shot('01-home.png')
+            L = await c.ev(LAYOUT); ok('home: nessun traboccamento a 390px', L['sw'] <= L['vw'], L)
+
+            for kid, grade in (('prima', 'prima'), ('quarta', 'quarta')):
+                await c.ev(f"__app.kidHome('{kid}'); 1")
+                ncat = await c.ev(f"__app.CATS.{grade}.length")
+                ok(f'{kid}: menu con {ncat} giochi', await c.ev("document.querySelectorAll('.cat-card').length") == ncat)
+                await c.shot(f'02-menu-{kid}.png')
+                cats = await c.ev(f"JSON.stringify(__app.CATS.{grade}.map(c => c.id))")
+                for cat in cats:
+                    await c.ev(f"__app.startSession('{kid}', Array(6).fill('{cat}')); 1")
+                    seen_types, overflow, small = set(), [], 0
+                    for step in range(6):
+                        t = await c.ev("__app.S().ex.type"); seen_types.add(t)
+                        L = await c.ev(LAYOUT)
+                        if L['sw'] > L['vw']: overflow.append(step)
+                        small = max(small, L['small'])
+                        if step == 0: await c.shot(f'03-{kid}-{cat}.png')
+                        if step in (1, 4):
+                            # percorso sbagliato: esaurisce i tentativi e mostra la spiegazione
+                            await c.ev(r"""(() => { const S = __app.S(), ex = S.ex;
+                              for (let k = 0; k < 4 && !S.done; k++) {
+                                if (ex.type === 'choice') { const b = [...document.querySelectorAll('.opt')].find((b, i) => i !== ex.answer && !b.disabled); b && b.click(); }
+                                else if (ex.type === 'number') { document.querySelector('#num').value = ex.answer + 1; document.querySelector('.num-form .ok').click(); }
+                                else if (ex.type === 'cell') { document.querySelector(`.rc[data-i="${(ex.answer + 1) % (ex.N*ex.N)}"]`).click(); }
+                                else if (ex.type === 'sudoku') { S.values = ex.solution.map((v, i) => ex.puzzle[i] ? v : (v % ex.N) + 1); document.querySelector('#sud-check').click(); }
+                              } return 1; })()""")
+                            st = await c.ev("JSON.stringify({done: __app.S().done, expl: !!document.querySelector('.feedback.explain'), hints: document.querySelectorAll('.hint').length})")
+                            if not (st['done'] and st['expl']): ok(f'{kid}/{cat}: spiegazione dopo errori', False, st)
+                            if step == 1: await c.shot(f'04-{kid}-{cat}-spiegazione.png')
+                        else:
+                            await c.ev("__app.correct(); 1")
+                            if not await c.ev("__app.S().done && document.querySelector('.feedback').classList.contains('ok')"):
+                                ok(f'{kid}/{cat}: risposta giusta accettata', False, step)
+                        await c.ev("document.querySelector('.next-btn').click(); 1")
+                    ok(f'{kid}/{cat}: 6 esercizi completati', await c.ev("!!document.querySelector('.card.end')"), seen_types)
+                    if overflow: ok(f'{kid}/{cat}: traboccamento orizzontale', False, overflow)
+                    if small: ok(f'{kid}/{cat}: bersagli < 44px', False, small)
+                # allenamento misto
+                await c.ev(f"__app.kidHome('{kid}'); document.querySelector('#mix').click(); 1")
+                for _ in range(8):
+                    await c.ev("__app.correct(); document.querySelector('.next-btn').click(); 1")
+                ok(f'{kid}: allenamento misto da 8 completato', await c.ev("!!document.querySelector('.card.end')"))
+                await c.shot(f'05-fine-{kid}.png')
+
+            # persistenza e pagina genitori
+            db1 = await c.ev("localStorage.getItem('logica.v1')")
+            await c.ev("location.reload(); 1"); await asyncio.sleep(1)
+            db2 = await c.ev("localStorage.getItem('logica.v1')")
+            ok('progressi salvati dopo ricarica', db1 and db1 == db2)
+            h = await c.ev("JSON.stringify(Object.fromEntries(Object.entries(__app.DB().kids).map(([k,v]) => [k, v.history.length])))")
+            ok('storico registrato per entrambe', h.get('prima', 0) >= 36 and h.get('quarta', 0) >= 42, h)
+            await c.ev("__app.parents(); 1")
+            L = await c.ev(LAYOUT); ok('genitori: nessun traboccamento a 390px', L['sw'] <= L['vw'], L)
+            ok('genitori: tabelle', await c.ev("document.querySelectorAll('.parent table tbody tr').length") == 13)
+            await c.shot('06-genitori.png')
+            # desktop
+            await c.send('Emulation.setDeviceMetricsOverride', {'width': 1280, 'height': 900, 'deviceScaleFactor': 1, 'mobile': False})
+            await c.ev("__app.startSession('quarta', ['sudoku']); 1"); await c.shot('07-desktop-sudoku.png')
+
+            errs = [e for e in c.events if e.get('method') == 'Runtime.exceptionThrown'
+                    or (e.get('method') == 'Runtime.consoleAPICalled' and e['params']['type'] in ('error', 'warning'))
+                    or (e.get('method') == 'Log.entryAdded' and e['params']['entry']['level'] == 'error')]
+            ok('nessun errore in console', not errs, json.dumps(errs)[:600])
+    finally:
+        p.kill()
+    bad = [n for n, c, _ in checks if not c]
+    print(f"\n{len(checks) - len(bad)}/{len(checks)} verifiche passate")
+    sys.exit(1 if bad else 0)
+asyncio.run(main())
