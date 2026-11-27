@@ -26,6 +26,7 @@
   };
   const MIX_LEN = 8, CAT_LEN = 6;
   const PRAISE = ['Bravissima!', 'Esatto!', 'Ottimo ragionamento!', 'Perfetto!', 'Grande!', 'Giusto!'];
+  const PRAISE_HELPED = ['Ce l’hai fatta!', 'Brava, ci sei arrivata!', 'Ottimo, con un aiutino!', 'Bene, ragionando insieme!'];
   const KEY = 'logica.v1';
 
   // ---------- stato salvato ----------
@@ -56,11 +57,15 @@
   const app = document.getElementById('app');
   const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
   const setTheme = (t) => { document.body.dataset.theme = t || ''; };
+  // Interruttore effetti per bambina: acceso di default, compatibile coi progressi già salvati.
+  const fxOn = (id) => kidState(id).fx !== false;
+  const syncFx = (id) => { if (window.FX) FX.setEnabled(id ? fxOn(id) : true); };
+  const fx = (kind, opts) => { if (window.FX) { try { return FX.fire(kind, opts); } catch (e) { /* solo decorazione */ } } };
   let S = null; // sessione in corso
 
   // ---------- schermate ----------
   function home() {
-    S = null; setTheme('');
+    S = null; setTheme(''); syncFx(null);
     app.innerHTML = `
       <header class="top"><h1>🧠 Palestra di logica</h1><p>Scegli la classe</p></header>
       <div class="kids">
@@ -76,12 +81,13 @@
 
   function kidHome(id) {
     const kid = kidById(id), ks = kidState(id);
-    S = null; setTheme(kid.theme);
+    S = null; setTheme(kid.theme); syncFx(id);
     const cats = CATS[kid.grade];
     app.innerHTML = `
       <div class="bar"><button class="back" aria-label="Indietro">←</button><h2>${kid.emoji} ${esc(kid.name)}</h2></div>
       <button class="big-start" id="mix">▶ Allenamento misto <small>${MIX_LEN} esercizi</small></button>
       ${kid.grade === 'prima' ? `<label class="toggle"><input type="checkbox" id="autoread" ${ks.autoRead ? 'checked' : ''}> 🔊 Leggi le domande ad alta voce</label>` : ''}
+      <label class="toggle"><input type="checkbox" id="fxon" ${ks.fx !== false ? 'checked' : ''}> ✨ Effetti e coriandoli</label>
       <h3 class="section">Oppure scegli un gioco</h3>
       <div class="cats">
         ${cats.map((c) => {
@@ -94,6 +100,8 @@
     app.querySelector('#mix').onclick = () => startSession(id, pickMix(id));
     const ar = app.querySelector('#autoread');
     if (ar) ar.onchange = () => { ks.autoRead = ar.checked; save(); };
+    const fxBox = app.querySelector('#fxon');
+    if (fxBox) fxBox.onchange = () => { ks.fx = fxBox.checked; syncFx(id); save(); };
     app.querySelectorAll('.cat-card').forEach((b) => (b.onclick = () => startSession(id, Array(CAT_LEN).fill(b.dataset.cat))));
   }
 
@@ -109,6 +117,7 @@
   }
 
   function startSession(kidId, list) {
+    syncFx(kidId);
     S = { kid: kidId, list, i: 0, results: [] };
     nextExercise();
   }
@@ -120,7 +129,7 @@
     const cs = catState(S.kid, cat.id);
     const ex = cat.gen(cs.level, kidState(S.kid));
     save(); // pickItem aggiorna gli esercizi già visti
-    Object.assign(S, { ex, cat, level: cs.level, errors: 0, hintsShown: 0, usedHint: false, done: false, sel: null });
+    Object.assign(S, { ex, cat, level: cs.level, streak: cs.streak, errors: 0, hintsShown: 0, usedHint: false, done: false, sel: null });
     if (ex.type === 'sudoku') S.values = ex.puzzle.slice();
     renderExercise();
     if (kid.grade === 'prima' && kidState(S.kid).autoRead) speak(ex.speak || ex.prompt);
@@ -162,7 +171,8 @@
     const canSpeak = kid.grade === 'prima' && 'speechSynthesis' in window;
     app.innerHTML = `
       <div class="bar"><button class="back" aria-label="Esci">✕</button>
-        <div class="progress"><i style="width:${pct}%"></i></div><span class="count">${S.i + 1}/${S.list.length}</span></div>
+        <div class="progress"><i style="width:${pct}%"></i></div><span class="count">${S.i + 1}/${S.list.length}</span>
+        <span class="streak" title="3 risposte perfette di fila sbloccano un livello" aria-label="${S.streak} risposte perfette di fila su 3">${[1, 2, 3].map((i) => `<i class="${i <= S.streak ? 'on' : ''}"></i>`).join('')}</span></div>
       <div class="card ex ${ex.type === 'sudoku' && ex.N > 6 ? 'wide' : ''}" data-type="${ex.type}">
         <div class="cat-line">${cat.icon} ${cat.name} <span class="lvl">livello ${levelDots(level)}</span></div>
         <h2 class="prompt">${esc(ex.prompt)} ${canSpeak ? '<button class="say" aria-label="Ascolta">🔊</button>' : ''}</h2>
@@ -232,20 +242,22 @@
     if (isCorrect(ex, v)) {
       if (btn) btn.classList.add('right');
       if (ex.type === 'sudoku') app.querySelectorAll('.sc.free').forEach((c) => c.classList.add('right'));
-      feedback(`🎉 ${R.pick(PRAISE)}`, 'ok');
-      return finish(S.errors === 0 && !S.usedHint ? 'perfect' : 'helped');
+      const perfect = S.errors === 0 && !S.usedHint;
+      feedback(`${perfect ? '🎉' : '👍'} ${R.pick(perfect ? PRAISE : PRAISE_HELPED)}`, 'ok');
+      return finish(perfect ? 'perfect' : 'helped');
     }
     S.errors++;
     if (btn) { btn.classList.add('wrong'); if (ex.type === 'choice') btn.disabled = true; }
     if (ex.type === 'sudoku') {
       const wrong = v.map((x, i) => (ex.puzzle[i] === 0 && x !== ex.solution[i] ? i : -1)).filter((i) => i >= 0);
       if (S.errors >= 2) wrong.forEach((i) => app.querySelector(`.sc[data-i="${i}"]`).classList.add('wrong'));
-      feedback(`Non ancora: ${wrong.length === 1 ? 'c’è 1 casella sbagliata' : `ci sono ${wrong.length} caselle sbagliate`}.${S.errors >= 2 ? ' Le ho colorate di rosso.' : ''}`, 'no');
+      feedback(`Non ancora: ${wrong.length === 1 ? 'c’è 1 casella da rivedere' : `ci sono ${wrong.length} caselle da rivedere`}.${S.errors >= 2 ? ' Te le ho segnate.' : ''}`, 'no');
     }
     if (S.errors >= maxErrors(ex)) return reveal();
-    if (ex.type !== 'sudoku') feedback(S.errors === 1 ? 'Non è giusto. Riprova! 🙂' : 'Ancora no. Leggi l’aiutino e riprova.', 'no');
+    if (ex.type !== 'sudoku') feedback(S.errors === 1 ? 'Non ancora. Rileggiamo insieme 🤔' : 'Fermati un attimo: c’è un indizio nuovo 💡', 'no');
     if (btn && ex.type === 'cell') setTimeout(() => btn.classList.remove('wrong'), 900);
     if (ex.type === 'number') { const inp = app.querySelector('#num'); inp.select(); }
+    fx('think', { grade: kidById(S.kid).grade });
     showHint(false);
   }
 
@@ -262,6 +274,7 @@
       });
     }
     feedback(`<b>Ecco come si ragiona:</b> ${esc(ex.explain)}`, 'explain');
+    fx('reflect', { grade: kidById(S.kid).grade, origin: app.querySelector('.feedback.explain') });
     if (kidById(S.kid).grade === 'prima' && kidState(S.kid).autoRead) speak(ex.explain.replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF]/gu, ''));
     finish('failed');
   }
@@ -285,6 +298,12 @@
     save();
     S.results.push({ cat: S.cat, result });
     if (change === 'up') app.querySelector('.feedback').insertAdjacentHTML('beforeend', '<div class="lvlup">⬆️ Livello nuovo sbloccato!</div>');
+    // La discesa di livello non si annuncia come retrocessione: solo un invito neutro.
+    if (change === 'down') app.querySelector('.feedback').insertAdjacentHTML('beforeend', '<div class="lvlmsg">Ripassiamo questo gioco 🔁</div>');
+    fx(result, {
+      grade: kidById(S.kid).grade, streak: cs.streak, change,
+      origin: app.querySelector('.opt.right, .rc.right, .sc.right') || app.querySelector('.card.ex'),
+    });
     app.querySelectorAll('.opt, .rc, .pk, .sc, .num-form button, #sud-check').forEach((b) => (b.disabled = true));
     app.querySelector('.hint-btn').classList.add('hidden');
     const nb = app.querySelector('.next-btn');
@@ -307,6 +326,7 @@
         <ol class="res">${S.results.map((r) => `<li>${icon[r.result]} ${r.cat.icon} ${r.cat.name}</li>`).join('')}</ol>
         <div class="actions center"><button class="ok" id="again">Ancora!</button><button class="link" id="menu">Menu</button></div>
       </div>`;
+    fx('finish', { grade: kid.grade, stars, origin: app.querySelector('.stars') });
     const list = S.list.every((c) => c === S.list[0]) ? S.list : null;
     app.querySelector('#again').onclick = () => startSession(kid.id, list || pickMix(kid.id));
     app.querySelector('#menu').onclick = () => kidHome(kid.id);
@@ -353,6 +373,9 @@
   // Aggancio per i collaudi automatici
   window.__app = {
     KIDS, CATS, DB: () => DB, S: () => S, home, kidHome, parents, startSession, pickMix,
+    fx: (kind, opts) => window.FX && FX.fire(kind, opts),
+    fxState: () => window.FX && FX.state(),
+    fxEnabled: (v) => window.FX && FX.setEnabled(v),
     correct: () => {
       const ex = S.ex;
       if (ex.type === 'choice') return app.querySelectorAll('.opt')[ex.answer].click();

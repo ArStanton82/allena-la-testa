@@ -9,7 +9,7 @@ URL = 'https://arstanton82.github.io/esercizi-logica/?v=' + str(int(time.time())
 BAD = []
 
 
-def ok(name, cond, extra=''):
+def ok(name, cond, extra=None):
     print(('PASS ' if cond else 'FAIL ') + name + (f'  [{extra}]' if extra else ''))
     if not cond:
         BAD.append(name)
@@ -38,6 +38,10 @@ async def main():
         async with websockets.connect(ws, max_size=50_000_000) as w:
             i = [0]
 
+            async def jev(expr) -> dict:
+                v = await ev(expr)
+                return json.loads(v) if isinstance(v, str) else v
+
             async def ev(expr):
                 i[0] += 1
                 await w.send(json.dumps({'id': i[0], 'method': 'Runtime.evaluate',
@@ -60,6 +64,11 @@ async def main():
             spells = await ev("document.querySelectorAll('.sc').length")
             ok('81 caselle in pagina', spells == 81, spells)
             ok('nessun traboccamento', await ev("document.documentElement.scrollWidth <= window.innerWidth"))
+            ok('motore effetti caricato', await ev("typeof window.FX === 'object' && !!__app.fxState()"))
+            await ev("__app.startSession('prima', ['sequenze']); __app.correct(); 1")
+            st = await jev("JSON.stringify(__app.fxState().last)")
+            ok('coriandoli sul perfetto (prima)', st['kind'] == 'perfect' and st['confetti'] and st['particles'] > 0, st)
+            ok('3 pallini della streak', await ev("document.querySelectorAll('.streak i').length") == 3)
     finally:
         p.kill()
     print('OK' if not BAD else 'FALLITI: ' + ', '.join(BAD))

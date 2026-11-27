@@ -28,8 +28,13 @@ class CDP:
         (OUT / name).write_bytes(base64.b64decode(r['data'])); return str(OUT / name)
 
 checks = []
-def ok(n, c, x=''):
+def ok(n, c, x=None):
     checks.append((n, bool(c), x)); print(('PASS ' if c else 'FAIL ') + n + (f'  [{x}]' if x else ''))
+
+async def jev(c, expr) -> dict:
+    """Valuta un'espressione che produce JSON e la restituisce come dict."""
+    v = await c.ev(expr)
+    return json.loads(v) if isinstance(v, str) else v
 
 LAYOUT = r"""(() => {
   const vw = window.innerWidth, sw = document.documentElement.scrollWidth;
@@ -87,7 +92,7 @@ async def main():
                                 else if (ex.type === 'cell') { document.querySelector(`.rc[data-i="${(ex.answer + 1) % (ex.N*ex.N)}"]`).click(); }
                                 else if (ex.type === 'sudoku') { S.values = ex.solution.map((v, i) => ex.puzzle[i] ? v : (v % ex.N) + 1); document.querySelector('#sud-check').click(); }
                               } return 1; })()""")
-                            st = await c.ev("JSON.stringify({done: __app.S().done, expl: !!document.querySelector('.feedback.explain'), hints: document.querySelectorAll('.hint').length})")
+                            st = await jev(c, "JSON.stringify({done: __app.S().done, expl: !!document.querySelector('.feedback.explain'), hints: document.querySelectorAll('.hint').length})")
                             if not (st['done'] and st['expl']): ok(f'{kid}/{cat}: spiegazione dopo errori', False, st)
                             if step == 1: await c.shot(f'04-{kid}-{cat}-spiegazione.png')
                         else:
@@ -135,6 +140,72 @@ async def main():
             L = await c.ev(LAYOUT); ok('genitori: nessun traboccamento a 390px', L['sw'] <= L['vw'], L)
             ok('genitori: tabelle', await c.ev("document.querySelectorAll('.parent table tbody tr').length") == 13)
             await c.shot('06-genitori.png')
+            # ---------- effetti di feedback ----------
+            await c.send('Emulation.setDeviceMetricsOverride', {'width': 390, 'height': 844, 'deviceScaleFactor': 2, 'mobile': True})
+            await c.ev("window.__savedKids = JSON.stringify(__app.DB().kids); __app.DB().kids = {}; __app.fxEnabled(true); 1")  # livelli a 1, stato pulito
+            ok('FX: motore presente', await c.ev("typeof window.FX === 'object' && !!__app.fxState()"))
+            await c.ev("__app.startSession('prima', ['sequenze']); 1")
+            ok('FX: 3 pallini della streak', await c.ev("document.querySelectorAll('.streak i').length") == 3)
+            await c.ev("__app.correct(); 1")
+            await asyncio.sleep(.12)  # lascia partire almeno un frame del burst
+            st = await jev(c, "JSON.stringify(__app.fxState().last)")
+            ok('FX: perfetto -> coriandoli per la prima', st['kind'] == 'perfect' and st['confetti'] and st['particles'] > 0, st)
+            ok('FX: feedback ok resta sincrono', await c.ev("document.querySelector('.feedback').classList.contains('ok')"))
+            ok('FX: canvas non intercetta i tap', await c.ev("getComputedStyle(document.getElementById('fx-canvas')).pointerEvents") == 'none')
+            # Verifica di resa: conta i pixel non trasparenti davvero disegnati, non solo lo stato.
+            px = int(await c.ev("""(() => { const c = document.getElementById('fx-canvas'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++; return n; })()"""))
+            ok('FX: coriandoli visibili sul canvas', px > 100, px)
+            await c.shot('09-fx-perfetto-prima.png')
+            await c.ev("document.querySelector('.next-btn').click(); 1")
+            ok('FX: tap su Avanti durante il burst', await c.ev("__app.S().i") == 1)
+            # successo con aiutino: gratificazione sobria, nessun coriandolo
+            await c.ev("__app.startSession('prima', ['sequenze']); document.querySelector('.hint-btn').click(); __app.correct(); 1")
+            st = await jev(c, "JSON.stringify(__app.fxState().last)")
+            ok('FX: con aiutino nessun coriandolo', st['kind'] == 'helped' and not st['confetti'] and st['particles'] == 0, st)
+            await c.shot('09-fx-aiutino.png')
+            # errore non finale: pausa + indizio, senza rimprovero rosso
+            await c.ev("__app.startSession('prima', ['sequenze']); 1")
+            await c.ev("""(() => { const S = __app.S(), ex = S.ex; const b = [...document.querySelectorAll('.opt')].find((x, i) => i !== ex.answer); b && b.click(); return 1; })()""")
+            st = await jev(c, "JSON.stringify({think: !!document.querySelector('.card.ex.fx-think'), hints: document.querySelectorAll('.hint').length, color: getComputedStyle(document.querySelector('.feedback.no')).color, wrong: getComputedStyle(document.querySelector('.opt.wrong')).backgroundColor})")
+            ok('FX: errore -> pausa e aiutino nuovo', st['think'] and st['hints'] == 1, st)
+            ok('FX: niente rosso davanti alla bambina', st['color'] != 'rgb(214, 69, 69)' and st['wrong'] != 'rgb(253, 232, 232)', st)
+            await asyncio.sleep(.12)
+            await c.shot('09-fx-riflessione.png')
+            # errori fino alla spiegazione: l'animazione sta sul ragionamento, non sulla casella
+            await c.ev("""(() => { const S = __app.S(), ex = S.ex; for (let k = 0; k < 4 && !S.done; k++) { const b = [...document.querySelectorAll('.opt')].find((x, i) => i !== ex.answer && !x.disabled); b && b.click(); } return 1; })()""")
+            ok('FX: spiegazione animata', await c.ev("!!document.querySelector('.feedback.explain.fx-explain')"))
+            ok('FX: nessun pulse sulla casella rivelata', await c.ev("getComputedStyle(document.querySelector('.opt.reveal') || document.body).animationName") == 'none')
+            await c.shot('09-fx-spiegazione.png')
+            # A/B per la quarta: sobria (default) contro coriandoli forzati
+            await c.ev("__app.startSession('quarta', ['successioni']); __app.correct(); 1")
+            st = await jev(c, "JSON.stringify(__app.fxState().last)")
+            ok('FX: quarta sobria di default', st['kind'] == 'perfect' and not st['confetti'] and st['particles'] == 0, st)
+            await c.shot('09-fx-quarta-A-sobria.png')
+            await c.ev("__app.fx('perfect', {grade:'quarta', confetti:true, origin: document.querySelector('.card.ex')}); 1")
+            await asyncio.sleep(.12)
+            await c.shot('09-fx-quarta-B-coriandoli.png')
+            ok('FX: variante B genera particelle', await c.ev("__app.fxState().last.particles") > 0)
+            # prefers-reduced-motion: solo colore, zero particelle
+            await c.send('Emulation.setEmulatedMedia', {'features': [{'name': 'prefers-reduced-motion', 'value': 'reduce'}]})
+            await c.ev("__app.startSession('prima', ['sequenze']); __app.correct(); 1")
+            st = await jev(c, "JSON.stringify(__app.fxState().last)")
+            ok('FX: reduced motion senza particelle', st['reduced'] and st['particles'] == 0, st)
+            ok('FX: reduced motion mantiene il feedback', await c.ev("document.querySelector('.feedback').classList.contains('ok')"))
+            await c.send('Emulation.setEmulatedMedia', {'features': []})
+            # interruttore dalla UI: spento, persistente anche cambiando sessione
+            await c.ev("__app.kidHome('prima'); document.querySelector('#fxon').click(); 1")
+            ok('FX: interruttore spento marca il body', await c.ev("document.body.classList.contains('fx-off')"))
+            await c.ev("__app.startSession('prima', ['sequenze']); __app.correct(); 1")
+            st = await jev(c, "JSON.stringify(__app.fxState().last)")
+            ok('FX: interruttore spento azzera gli effetti', not st['enabled'] and st['particles'] == 0, st)
+            await c.ev("__app.kidHome('prima'); document.querySelector('#fxon').click(); 1")
+            ok('FX: interruttore riacceso', await c.ev("!document.body.classList.contains('fx-off')"))
+            await c.ev("__app.startSession('prima', ['sequenze']); 1")
+            L = await c.ev(LAYOUT)
+            ok('FX: nessun traboccamento a 390px', L['sw'] <= L['vw'], L)
+            ok('FX: contatore effetti', await c.ev("__app.fxState().count") > 0)
+            # Ridà al controllo desktop i livelli a 4 impostati dai cicli precedenti.
+            await c.ev("__app.DB().kids = JSON.parse(window.__savedKids); 1")
             # desktop
             await c.send('Emulation.setDeviceMetricsOverride', {'width': 1280, 'height': 900, 'deviceScaleFactor': 1, 'mobile': False})
             await c.ev("__app.DB().kids['quarta'].cats['sudoku'].level = 4; __app.startSession('quarta', ['sudoku']); 1"); await c.shot('08-desktop-sudoku-9.png')

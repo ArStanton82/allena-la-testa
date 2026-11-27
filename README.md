@@ -13,6 +13,7 @@ Esercizi di ragionamento logico per la scuola primaria, in due percorsi:
 - Gli **aiutini** arrivano uno alla volta (anche da soli dopo un errore); la soluzione compare solo alla fine, con il ragionamento spiegato.
 - L'**allenamento misto** (8 esercizi) dà più spazio ai giochi dove si sbaglia di più.
 - La pagina **Per i genitori** mostra per ogni gioco livello, esercizi fatti, percentuale di perfetti e non risolti, e cosa rinforzare.
+- Il **feedback visivo** distingue tre esiti: coriandoli per la risposta giusta al primo colpo, un bagliore sobrio quando c'è stato un aiutino, e una pausa con indizio nuovo quando si sbaglia (nessun rosso, nessun rimprovero). Tre pallini mostrano i perfetti di fila; l'effetto è più vivace per la prima e più sobrio per la quarta. Si spegne dal menu della classe e rispetta `prefers-reduced-motion`.
 - I progressi stanno **solo nel browser** del dispositivo (localStorage): nessun account, nessun dato inviato.
 
 Successioni, sudoku, bilance, robot, sequenze, griglie e confronti sono generati a caso, quindi sono sempre nuovi. Detective, vero/falso e analogie sono scritti a mano in `js/data.js`.
@@ -27,5 +28,8 @@ Le classi (etichette, emoji, colori) si cambiano in cima a `js/app.js` (lista `K
 ```bash
 node tests/generators.test.js            # 2000 esercizi per gioco e livello: risposte valide, sudoku a soluzione unica, percorsi del robot
 python tests/smoke_cdp.py                # Chromium headless: tutti i giochi, anche al livello 4, risposte giuste e sbagliate, layout a 390 px, nessun errore in console
-python tests/live_check.py               # dopo il push: la pagina pubblicata serve il livello 4 e il sudoku 9×9
+python tests/live_check.py               # dopo il push: la pagina pubblicata serve il livello 4, il sudoku 9x9 e gli effetti
+python tests/contact_sheet.py            # foglio di contatto delle 6 schermate degli effetti
 ```
+
+`smoke_cdp.py` scrive in `tests/out/` anche le schermate degli effetti (`09-fx-*.png`), comprese le due varianti A/B per la quarta.
