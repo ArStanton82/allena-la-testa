@@ -5,11 +5,11 @@ Esercizi di ragionamento logico per la scuola primaria, in due percorsi:
 | Percorso | Giochi |
 |---|---|
 | **Prima** (6 anni) — per immagini, con lettura ad alta voce | Cosa viene dopo? · Trova l'intruso · Più o meno? · Il numero che manca · Prima e dopo · La griglia magica |
-| **Quarta** (9 anni) | Successioni · Sudoku 4×4 e 6×6 · Il detective · Si può sapere? · Analogie · Quanto vale? · Il robot |
+| **Quarta** (9 anni) | Successioni · Sudoku 4×4, 6×6 e 9×9 · Il detective · Si può sapere? · Analogie · Quanto vale? · Il robot |
 
 ## Come funziona
 
-- Ogni gioco ha **3 livelli**: si sale dopo 3 esercizi giusti di fila al primo colpo, si scende dopo un esercizio non risolto.
+- Ogni gioco ha **4 livelli** (dal più semplice all'esperto): si sale dopo 3 esercizi giusti di fila al primo colpo, si scende dopo un esercizio non risolto.
 - Gli **aiutini** arrivano uno alla volta (anche da soli dopo un errore); la soluzione compare solo alla fine, con il ragionamento spiegato.
 - L'**allenamento misto** (8 esercizi) dà più spazio ai giochi dove si sbaglia di più.
 - La pagina **Per i genitori** mostra per ogni gioco livello, esercizi fatti, percentuale di perfetti e non risolti, e cosa rinforzare.

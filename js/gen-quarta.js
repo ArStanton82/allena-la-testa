@@ -2,7 +2,8 @@
 const GQ = (() => {
   // 1. Successioni numeriche
   function successioni(level) {
-    const t = R.pick(level === 1 ? ['add', 'sub'] : level === 2 ? ['dbl', 'grow', 'alt'] : ['sq', 'fib', 'tri', 'inter']);
+    const t = R.pick(level === 1 ? ['add', 'sub'] : level === 2 ? ['dbl', 'grow', 'alt']
+      : level === 3 ? ['sq', 'fib', 'tri', 'inter'] : ['dif2', 'sq', 'inter', 'fib']);
     let seq, ans, rule, hint2;
     if (t === 'add') {
       const k = R.int(2, 9), s = R.int(1, 30);
@@ -21,13 +22,19 @@ const GQ = (() => {
       seq = [s]; for (let i = 1; i < 5; i++) seq.push(seq[i - 1] + i); ans = seq[4] + 5;
       rule = 'Si aggiunge 1, poi 2, poi 3, poi 4: ogni volta uno in più. Adesso tocca a +5.';
       hint2 = 'Scrivi sotto le differenze tra un numero e l’altro: cambiano, ma seguono una regola.';
+    } else if (t === 'dif2') {
+      const s = R.int(2, 12);
+      seq = [s]; for (let i = 2; i <= 6; i++) seq.push(seq[seq.length - 1] + i);
+      ans = seq[5] + 7;
+      rule = 'Le differenze crescono sempre di uno: +2, +3, +4, +5, +6 e adesso +7.';
+      hint2 = 'Scrivi sotto le differenze: non sono uguali, ma la seconda è una in più della prima.';
     } else if (t === 'alt') {
       const a = R.int(3, 9), b = R.int(1, a - 1), s = R.int(5, 20);
       seq = [s]; for (let i = 1; i < 6; i++) seq.push(seq[i - 1] + (i % 2 ? a : -b)); ans = seq[5] - b;
       rule = `Si alterna: +${a}, poi −${b}, poi di nuovo +${a}, poi −${b}…`;
       hint2 = 'Le differenze non sono tutte uguali: guardale una sì e una no.';
     } else if (t === 'sq') {
-      const n0 = R.int(1, 4);
+      const n0 = level >= 4 ? R.int(5, 8) : R.int(1, 4);
       seq = R.range(5).map((i) => (n0 + i) ** 2); ans = (n0 + 5) ** 2;
       rule = `Sono i numeri moltiplicati per sé stessi: ${n0}×${n0}, ${n0 + 1}×${n0 + 1}, ${n0 + 2}×${n0 + 2}… il prossimo è ${n0 + 5}×${n0 + 5}.`;
       hint2 = 'Prova a scrivere ogni numero come un numero moltiplicato per sé stesso.';
@@ -41,7 +48,7 @@ const GQ = (() => {
       seq = R.range(5).map((i) => s * 3 ** i); ans = s * 243;
       rule = 'Ogni numero è il triplo di quello prima (×3).'; hint2 = 'Dividi ogni numero per quello prima: cosa ottieni?';
     } else {
-      const a0 = R.int(1, 5), ka = R.int(1, 3), b0 = R.int(10, 20), kb = R.pick([5, 10]);
+      const a0 = R.int(1, 5), ka = R.int(1, 3), b0 = level >= 4 ? R.int(20, 40) : R.int(10, 20), kb = R.pick([5, 10]);
       seq = R.range(6).map((i) => (i % 2 === 0 ? a0 + ka * (i / 2) : b0 + kb * ((i - 1) / 2)));
       ans = a0 + ka * 3;
       rule = `Sono due successioni mescolate: nei posti dispari ${a0}, ${a0 + ka}, ${a0 + 2 * ka}… (+${ka}); nei posti pari ${b0}, ${b0 + kb}… (+${kb}). Il prossimo è nei posti dispari.`;
@@ -76,7 +83,7 @@ const GQ = (() => {
     return count;
   }
   function sudoku(level) {
-    const [BR, BC, minGivens] = level === 1 ? [2, 2, 10] : level === 2 ? [2, 2, 6] : [2, 3, 16];
+    const [BR, BC, minGivens] = level === 1 ? [2, 2, 10] : level === 2 ? [2, 2, 6] : level === 3 ? [2, 3, 16] : [3, 3, 30];
     const N = BR * BC;
     const pattern = (r, c) => (BC * (r % BR) + Math.floor(r / BR) + c) % N;
     const rows = [], cols = [];
@@ -140,7 +147,9 @@ const GQ = (() => {
   // 6. Quanto vale? (bilance con la frutta)
   function bilance(level) {
     const [A, B, C] = R.sample(['🍎', '🍌', '🍇', '🍐', '🍓', '🍒', '🍊'], 3);
-    const a = R.int(2, 9), b = R.int(1, 9), c = R.int(1, 9);
+    const used = [];
+    const nuovo = (min) => { let v; do { v = R.int(min, 9); } while (used.includes(v)); used.push(v); return v; };
+    const a = nuovo(2), b = nuovo(1), c = nuovo(1);
     const sum = (arr) => arr.join(' + ');
     let lines, ask, ans, hints, explain;
     if (level === 1) {
@@ -154,11 +163,18 @@ const GQ = (() => {
       ask = B; ans = b;
       hints = ['Comincia dalla riga dove c’è un solo tipo di frutto.', `Quanto vale ${A}? Poi usalo nella seconda riga.`];
       explain = `${A} vale ${2 * a} : 2 = ${a}. Allora ${B} vale ${a + b} − ${a} = ${b}.`;
-    } else {
+    } else if (level === 3) {
       lines = [`${A} + ${A} + ${A} = ${3 * a}`, `${A} + ${B} = ${a + b}`, `${B} + ${B} + ${C} = ${2 * b + c}`];
       ask = C; ans = c;
-      hints = ['Comincia dalla riga dove c’è un solo tipo di frutto.', `Trova prima ${A}, poi ${B}, e solo alla fine ${C}.`];
+      hints = ['Comincia dalla riga donde c’è un solo tipo di frutto.'.replace('donde', 'dove'), `Trova prima ${A}, poi ${B}, e solo alla fine ${C}.`];
       explain = `${A} = ${3 * a} : 3 = ${a}. ${B} = ${a + b} − ${a} = ${b}. ${C} = ${2 * b + c} − ${b} − ${b} = ${c}.`;
+    } else {
+      const [D] = R.sample(['🥝', '🍍', '🥭', '🍋'], 1);
+      const d = nuovo(1);
+      lines = [`${A} + ${A} = ${2 * a}`, `${A} + ${B} = ${a + b}`, `${B} + ${C} = ${b + c}`, `${C} + ${D} = ${c + d}`];
+      ask = D; ans = d;
+      hints = ['Comincia dalla riga dove c’è un solo tipo di frutto.', `La catena è lunga: ${A}, poi ${B}, poi ${C}, e solo alla fine ${D}.`];
+      explain = `${A} = ${2 * a} : 2 = ${a}. ${B} = ${a + b} − ${a} = ${b}. ${C} = ${b + c} − ${b} = ${c}. ${D} = ${c + d} − ${c} = ${d}.`;
     }
     return {
       type: 'number',
@@ -174,7 +190,7 @@ const GQ = (() => {
   const cellName = (r, c) => 'ABCDE'[c] + (r + 1);
   function robot(level) {
     const N = 5;
-    const steps = level === 1 ? 3 : level === 2 ? R.int(5, 6) : R.int(4, 5);
+    const steps = level === 1 ? 3 : level === 2 ? R.int(5, 6) : level === 3 ? R.int(4, 5) : 7;
     let r = R.int(0, N - 1), c = R.int(0, N - 1);
     const path = [[r, c]], moves = [];
     for (let i = 0; i < steps; i++) {
@@ -188,7 +204,7 @@ const GQ = (() => {
       moves.push(d); path.push([r, c]);
     }
     const start = path[0], end = path[path.length - 1];
-    const reverse = level === 3;
+    const reverse = level >= 3;
     const marks = {};
     if (reverse) marks[end[0] * N + end[1]] = '🏁'; else marks[start[0] * N + start[1]] = '🤖';
     const target = reverse ? start : end;

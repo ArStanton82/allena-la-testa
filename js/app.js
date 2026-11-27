@@ -72,7 +72,7 @@
     app.querySelector('#parents').onclick = parents;
   }
 
-  function levelDots(l) { return [1, 2, 3].map((i) => (i <= l ? '★' : '☆')).join(''); }
+  function levelDots(l) { return [1, 2, 3, 4].map((i) => (i <= l ? '★' : '☆')).join(''); }
 
   function kidHome(id) {
     const kid = kidById(id), ks = kidState(id);
@@ -140,9 +140,9 @@
       answer = `<form class="num-form" autocomplete="off"><input id="num" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="?" aria-label="Risposta">
         <button class="ok" type="submit">Controlla</button></form>`;
     } else if (ex.type === 'sudoku') {
-      answer = `<div class="sudoku" style="--n:${ex.N}">${ex.puzzle.map((v, i) => {
+      answer = `<div class="sudoku${ex.N > 6 ? ' n9' : ''}" style="--n:${ex.N}">${ex.puzzle.map((v, i) => {
         const r = Math.floor(i / ex.N), c = i % ex.N;
-        const cls = [v ? 'given' : 'free', r % ex.BR === 0 ? 'bt' : '', c % ex.BC === 0 ? 'bl' : ''].join(' ');
+        const cls = [v ? 'given' : 'free', r === 0 ? 'fr' : '', r % ex.BR === 0 ? 'bt' : '', c % ex.BC === 0 ? 'bl' : ''].join(' ');
         return `<button class="sc ${cls}" data-i="${i}" ${v ? 'disabled' : ''}>${v || ''}</button>`;
       }).join('')}</div>
       <div class="pad">${R.range(ex.N).map((n) => `<button class="pk" data-v="${n + 1}">${n + 1}</button>`).join('')}<button class="pk" data-v="0">⌫</button></div>
@@ -163,7 +163,7 @@
     app.innerHTML = `
       <div class="bar"><button class="back" aria-label="Esci">✕</button>
         <div class="progress"><i style="width:${pct}%"></i></div><span class="count">${S.i + 1}/${S.list.length}</span></div>
-      <div class="card ex" data-type="${ex.type}">
+      <div class="card ex ${ex.type === 'sudoku' && ex.N > 6 ? 'wide' : ''}" data-type="${ex.type}">
         <div class="cat-line">${cat.icon} ${cat.name} <span class="lvl">livello ${levelDots(level)}</span></div>
         <h2 class="prompt">${esc(ex.prompt)} ${canSpeak ? '<button class="say" aria-label="Ascolta">🔊</button>' : ''}</h2>
         <div class="body">${ex.body}</div>
@@ -266,7 +266,7 @@
     finish('failed');
   }
 
-  // Livello adattivo: 3 perfetti di fila → si sale; un esercizio non risolto → si scende.
+  // Livello adattivo: 3 perfetti di fila → si sale (fino al 4); un esercizio non risolto → si scende.
   function finish(result) {
     S.done = true;
     const cs = catState(S.kid, S.cat.id);
@@ -274,7 +274,7 @@
     let change = '';
     if (result === 'perfect') {
       cs.streak++;
-      if (cs.streak >= 3 && cs.level < 3) { cs.level++; cs.streak = 0; change = 'up'; }
+      if (cs.streak >= 3 && cs.level < 4) { cs.level++; cs.streak = 0; change = 'up'; }
     } else {
       cs.streak = 0;
       if (result === 'failed' && cs.level > 1) { cs.level--; change = 'down'; }

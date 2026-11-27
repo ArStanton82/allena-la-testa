@@ -121,7 +121,9 @@ button:disabled { cursor: default; }
 .sc.given { color: var(--ink); background: #f3f4f7; }
 .sc.bt { border-top: 2px solid var(--ink); }
 .sc.bl { border-left: 2px solid var(--ink); }
-.sudoku .sc:nth-child(-n+6).bt { border-top: 0; }
+.sc.fr { border-top: 0; }
+.sudoku.n9 .sc { font-size: 1.05rem; }
+.card.wide { padding-left: 4px; padding-right: 4px; }
 .sc.sel { background: var(--soft); box-shadow: inset 0 0 0 3px var(--accent); }
 .sc.wrong { background: var(--no-soft); color: var(--no); }
 .sc.right { background: var(--ok-soft); }
