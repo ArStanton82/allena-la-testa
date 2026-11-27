@@ -26,5 +26,6 @@ Le classi (etichette, emoji, colori) si cambiano in cima a `js/app.js` (lista `K
 
 ```bash
 node tests/generators.test.js            # 2000 esercizi per gioco e livello: risposte valide, sudoku a soluzione unica, percorsi del robot
-python tests/smoke_cdp.py                # Chromium headless: tutti i giochi, risposte giuste e sbagliate, layout a 390 px, nessun errore in console
+python tests/smoke_cdp.py                # Chromium headless: tutti i giochi, anche al livello 4, risposte giuste e sbagliate, layout a 390 px, nessun errore in console
+python tests/live_check.py               # dopo il push: la pagina pubblicata serve il livello 4 e il sudoku 9×9
 ```

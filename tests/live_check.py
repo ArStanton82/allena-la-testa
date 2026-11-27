@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Verifica la pagina pubblicata su GitHub Pages: livello 4 presente e sudoku 9x9.
+Uso: /usr/local/lib/hermes-agent/venv/bin/python tests/live_check.py"""
+import asyncio, json, pathlib, subprocess, tempfile, time, urllib.request
+import websockets
+
+CHROME = str(next(pathlib.Path('/root/.hermes/tools').glob('chromium-*/chrome-linux64/chrome')))
+URL = 'https://arstanton82.github.io/esercizi-logica/?v=' + str(int(time.time()))
+BAD = []
+
+
+def ok(name, cond, extra=''):
+    print(('PASS ' if cond else 'FAIL ') + name + (f'  [{extra}]' if extra else ''))
+    if not cond:
+        BAD.append(name)
+
+
+async def main():
+    udd = tempfile.mkdtemp(prefix='live-', dir='/root/.hermes/cache/scratch')
+    p = subprocess.Popen([CHROME, '--headless=new', '--no-sandbox', '--disable-gpu', '--hide-scrollbars',
+                          '--remote-debugging-port=0', f'--user-data-dir={udd}', URL],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        f = pathlib.Path(udd) / 'DevToolsActivePort'
+        for _ in range(120):
+            if f.exists() and f.read_text().strip():
+                break
+            time.sleep(.25)
+        port = int(f.read_text().split()[0])
+        ws = None
+        for _ in range(60):
+            pages = json.load(urllib.request.urlopen(f'http://127.0.0.1:{port}/json/list'))
+            cand = [t['webSocketDebuggerUrl'] for t in pages if t.get('type') == 'page' and 'github.io' in t.get('url', '')]
+            if cand:
+                ws = cand[0]
+                break
+            time.sleep(.25)
+        async with websockets.connect(ws, max_size=50_000_000) as w:
+            i = [0]
+
+            async def ev(expr):
+                i[0] += 1
+                await w.send(json.dumps({'id': i[0], 'method': 'Runtime.evaluate',
+                                         'params': {'expression': expr, 'awaitPromise': True, 'returnByValue': True}}))
+                while True:
+                    m = json.loads(await asyncio.wait_for(w.recv(), 60))
+                    if m.get('id') == i[0]:
+                        r = m.get('result', {}).get('result', {})
+                        v = r.get('value')
+                        return json.loads(v) if isinstance(v, str) and v[:1] in '{[' else v
+
+            await asyncio.sleep(4)
+            ok('pagina live caricata', await ev("document.querySelectorAll('.kid-card').length") == 2)
+            ok('quattro pallini di livello nel codice', await ev(
+                "__app.startSession('quarta', Array(2).fill('sudoku')); document.querySelector('.lvl').textContent") == 'livello ★☆☆☆')
+            await ev("__app.DB().kids['quarta'].cats['sudoku'].level = 4; __app.kidHome('quarta');"
+                     "__app.startSession('quarta', Array(2).fill('sudoku')); 1")
+            ok('livello 4 attivo', await ev("__app.S().level") == 4)
+            ok('sudoku 9x9', await ev("__app.S().ex.N === 9 && __app.S().ex.puzzle.filter(Boolean).length <= 30"))
+            spells = await ev("document.querySelectorAll('.sc').length")
+            ok('81 caselle in pagina', spells == 81, spells)
+            ok('nessun traboccamento', await ev("document.documentElement.scrollWidth <= window.innerWidth"))
+    finally:
+        p.kill()
+    print('OK' if not BAD else 'FALLITI: ' + ', '.join(BAD))
+    raise SystemExit(1 if BAD else 0)
+
+asyncio.run(main())
