@@ -82,8 +82,8 @@ const GQ = (() => {
     }
     return count;
   }
-  function sudoku(level) {
-    const [BR, BC, minGivens] = level === 1 ? [2, 2, 10] : level === 2 ? [2, 2, 6] : level === 3 ? [2, 3, 16] : [3, 3, 30];
+  // Fabbrica condivisa: le altre classi scelgono riquadri e numero di dati.
+  function makeSudoku(BR, BC, minGivens) {
     const N = BR * BC;
     const pattern = (r, c) => (BC * (r % BR) + Math.floor(r / BR) + c) % N;
     const rows = [], cols = [];
@@ -108,6 +108,11 @@ const GQ = (() => {
         'Per una casella vuota chiediti: quali numeri NON possono andare qui, guardando riga, colonna e riquadro?'],
       explain: `In ogni riga, colonna e riquadro ogni numero da 1 a ${N} c’è una volta sola. Ecco la soluzione completa.`,
     };
+  }
+
+  function sudoku(level) {
+    const [BR, BC, minGivens] = level === 1 ? [2, 2, 10] : level === 2 ? [2, 2, 6] : level === 3 ? [2, 3, 16] : [3, 3, 30];
+    return makeSudoku(BR, BC, minGivens);
   }
 
   // 3-5. Esercizi scritti a mano
@@ -188,9 +193,10 @@ const GQ = (() => {
   const DIRS = { '↑': [-1, 0], '↓': [1, 0], '←': [0, -1], '→': [0, 1] };
   const OPP = { '↑': '↓', '↓': '↑', '←': '→', '→': '←' };
   const cellName = (r, c) => 'ABCDE'[c] + (r + 1);
-  function robot(level) {
+  function robot(level, opt) {
+    const o = opt || {};
     const N = 5;
-    const steps = level === 1 ? 3 : level === 2 ? R.int(5, 6) : level === 3 ? R.int(4, 5) : 7;
+    const steps = o.steps || (level === 1 ? 3 : level === 2 ? R.int(5, 6) : level === 3 ? R.int(4, 5) : 7);
     let r = R.int(0, N - 1), c = R.int(0, N - 1);
     const path = [[r, c]], moves = [];
     for (let i = 0; i < steps; i++) {
@@ -204,12 +210,12 @@ const GQ = (() => {
       moves.push(d); path.push([r, c]);
     }
     const start = path[0], end = path[path.length - 1];
-    const reverse = level >= 3;
+    const reverse = o.reverse !== undefined ? o.reverse : level >= 3;
     const marks = {};
     if (reverse) marks[end[0] * N + end[1]] = '🏁'; else marks[start[0] * N + start[1]] = '🤖';
     const target = reverse ? start : end;
     return {
-      type: 'cell', N, marks, moves,
+      type: 'cell', N, marks, moves, reverse,
       prompt: reverse ? 'Il robot è arrivato alla bandierina 🏁 seguendo queste frecce. Da quale casella era partito? Toccala.'
         : 'Dove arriva il robot 🤖 se segue queste frecce? Tocca la casella.',
       body: `<div class="cmds">${moves.map((m) => `<span>${m}</span>`).join('')}</div>`,
@@ -222,5 +228,5 @@ const GQ = (() => {
     };
   }
 
-  return { successioni, sudoku, deduzione, verofalso, analogie, bilance, robot, solveCount };
+  return { successioni, sudoku, makeSudoku, deduzione, verofalso, analogie, bilance, robot, solveCount };
 })();

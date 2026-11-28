@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""Verifica la pagina pubblicata su GitHub Pages: livello 4 presente e sudoku 9x9.
-Uso: /usr/local/lib/hermes-agent/venv/bin/python tests/live_check.py"""
-import asyncio, json, pathlib, subprocess, tempfile, time, urllib.request
+"""Verifica la pagina pubblicata su GitHub Pages: 5 classi, livello 4 e sudoku 9x9.
+Da lanciare DOPO il push (prima la pagina serve ancora la versione vecchia).
+Uso: /usr/local/lib/hermes-agent/venv/bin/python tests/live_check.py
+     LOGICA_URL=file:///percorso/index.html ... (collaudo locale prima del push)"""
+import asyncio, json, os, pathlib, subprocess, tempfile, time, urllib.request
 import websockets
 
 CHROME = str(next(pathlib.Path('/root/.hermes/tools').glob('chromium-*/chrome-linux64/chrome')))
-URL = 'https://arstanton82.github.io/esercizi-logica/?v=' + str(int(time.time()))
+# LOGICA_URL permette di collaudare lo script sul file locale prima del push.
+URL = os.environ.get('LOGICA_URL') or ('https://arstanton82.github.io/esercizi-logica/?v=' + str(int(time.time())))
 BAD = []
 
 
@@ -30,7 +33,8 @@ async def main():
         ws = None
         for _ in range(60):
             pages = json.load(urllib.request.urlopen(f'http://127.0.0.1:{port}/json/list'))
-            cand = [t['webSocketDebuggerUrl'] for t in pages if t.get('type') == 'page' and 'github.io' in t.get('url', '')]
+            cand = [t['webSocketDebuggerUrl'] for t in pages if t.get('type') == 'page'
+                    and ('github.io' in t.get('url', '') or 'index.html' in t.get('url', ''))]
             if cand:
                 ws = cand[0]
                 break
@@ -54,13 +58,28 @@ async def main():
                         return json.loads(v) if isinstance(v, str) and v[:1] in '{[' else v
 
             await asyncio.sleep(4)
-            ok('pagina live caricata', await ev("document.querySelectorAll('.kid-card').length") == 2)
+            ok('pagina live caricata', await ev("document.querySelectorAll('.kid-card').length") == 5)
+            ok('cinque etichette neutre', await ev("[...document.querySelectorAll('.kid-name')].map(e=>e.textContent).join('|')")
+               == 'Prima elementare|Seconda elementare|Terza elementare|Quarta elementare|Quinta elementare')
+            ok('nessun nome di minore nella pagina', await ev("!/Benedetta|Greta/.test(document.body.innerText)"))
             ok('quattro pallini di livello nel codice', await ev(
                 "__app.startSession('quarta', Array(2).fill('sudoku')); document.querySelector('.lvl').textContent") == 'livello ★☆☆☆')
+            # Seconda: lettura ad alta voce attiva; Terza: no.
+            await ev("__app.kidHome('seconda'); 1")
+            ok('seconda: interruttore lettura ad alta voce', await ev("!!document.querySelector('#autoread')"))
+            await ev("__app.kidHome('terza'); 1")
+            ok('terza: nessuna lettura ad alta voce', await ev("!document.querySelector('#autoread')"))
+            # Quinta: il livello 4 apre il sudoku 9x9 come la quarta.
+            await ev("__app.kidHome('quinta'); __app.DB().kids['quinta'].cats['sudoku'].level = 4;"
+                     "__app.startSession('quinta', Array(2).fill('sudoku')); 1")
+            ok('quinta: livello 4 attivo', await ev("__app.S().level") == 4)
+            ok('quinta: sudoku 9x9', await ev("__app.S().ex.N === 9 && __app.S().ex.puzzle.filter(Boolean).length <= 30"))
+            ok('quinta: 81 caselle in pagina', await ev("document.querySelectorAll('.sc').length") == 81)
+            # Quarta: invariata rispetto alla versione pubblicata in precedenza.
             await ev("__app.DB().kids['quarta'].cats['sudoku'].level = 4; __app.kidHome('quarta');"
                      "__app.startSession('quarta', Array(2).fill('sudoku')); 1")
-            ok('livello 4 attivo', await ev("__app.S().level") == 4)
-            ok('sudoku 9x9', await ev("__app.S().ex.N === 9 && __app.S().ex.puzzle.filter(Boolean).length <= 30"))
+            ok('quarta: livello 4 attivo', await ev("__app.S().level") == 4)
+            ok('quarta: sudoku 9x9', await ev("__app.S().ex.N === 9 && __app.S().ex.puzzle.filter(Boolean).length <= 30"))
             spells = await ev("document.querySelectorAll('.sc').length")
             ok('81 caselle in pagina', spells == 81, spells)
             ok('nessun traboccamento', await ev("document.documentElement.scrollWidth <= window.innerWidth"))
@@ -68,6 +87,9 @@ async def main():
             await ev("__app.startSession('prima', ['sequenze']); __app.correct(); 1")
             st = await jev("JSON.stringify(__app.fxState().last)")
             ok('coriandoli sul perfetto (prima)', st['kind'] == 'perfect' and st['confetti'] and st['particles'] > 0, st)
+            await ev("__app.startSession('seconda', ['sequenze']); __app.correct(); 1")
+            st = await jev("JSON.stringify(__app.fxState().last)")
+            ok('coriandoli sul perfetto (seconda)', st['kind'] == 'perfect' and st['confetti'] and st['particles'] > 0, st)
             ok('3 pallini della streak', await ev("document.querySelectorAll('.streak i').length") == 3)
     finally:
         p.kill()

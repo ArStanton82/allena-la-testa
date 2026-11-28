@@ -9,8 +9,13 @@
 
   const PAL = {
     prima: ['#ffd166', '#ff8fab', '#8ac926', '#ffb703', '#ffffff'],
+    seconda: ['#8ac926', '#ffd166', '#2e8b57', '#ffb703', '#ffffff'],
+    terza: ['#7a4fb5', '#b79ced', '#4f7cff', '#c9b6e8', '#ffffff'],
     quarta: ['#1478a8', '#4f7cff', '#1f9d55', '#9fb3c8', '#ffffff'],
+    quinta: ['#c2531f', '#e8a13a', '#1f9d55', '#f2b179', '#ffffff'],
   };
+  // Prime due classi: coriandoli vivaci. Dalla terza in su: bagliore sobrio.
+  const festive = (g) => g === 'prima' || g === 'seconda';
 
   let canvas = null, ctx = null, raf = 0, parts = [], running = false, prev = 0;
   let enabled = true, canVibrate = false;
@@ -81,20 +86,20 @@
 
   function burst(opts, grade, confetti) {
     if (!confetti || reduced() || !enabled || !ensureCanvas()) return 0;
-    const n = opts.count || (grade === 'prima' ? 52 : 28);
-    const life = opts.life || (grade === 'prima' ? 950 : 720);
+    const n = opts.count || (festive(grade) ? 52 : 28);
+    const life = opts.life || (festive(grade) ? 950 : 720);
     const colors = (PAL[grade] || PAL.prima).concat([cssVar('--accent', '#4f7cff')]);
     const r = originRect(opts.origin) || { x: window.innerWidth / 2, y: window.innerHeight * 0.35, w: 60, h: 40 };
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2;
-      const sp = (grade === 'prima' ? 2.2 : 1.7) + Math.random() * 3.4;
+      const sp = (festive(grade) ? 2.2 : 1.7) + Math.random() * 3.4;
       parts.push({
         x: r.x + (Math.random() - 0.5) * r.w * 0.6,
         y: r.y + (Math.random() - 0.5) * r.h * 0.5,
         vx: Math.cos(a) * sp,
         vy: Math.sin(a) * sp - 2.2,
-        w: grade === 'prima' ? 6 + Math.random() * 6 : 4 + Math.random() * 4,
-        h: grade === 'prima' ? 8 + Math.random() * 8 : 5 + Math.random() * 5,
+        w: festive(grade) ? 6 + Math.random() * 6 : 4 + Math.random() * 4,
+        h: festive(grade) ? 8 + Math.random() * 8 : 5 + Math.random() * 5,
         rot: Math.random() * Math.PI,
         vr: (Math.random() - 0.5) * 0.28,
         col: colors[(Math.random() * colors.length) | 0],
@@ -151,10 +156,10 @@
           const popEl = document.querySelector('.opt.right, .rc.right, .sc.right');
           if (popEl) pulse(popEl, 'fx-pop', 500);
           pulse(card, 'fx-win', 700);
-          // La quarta ha di default la variante sobria; opts.confetti forza l'A/B.
-          last.confetti = opts.confetti !== undefined ? !!opts.confetti : grade === 'prima';
+          // Dalla terza in su la variante di default è sobria; opts.confetti forza l'A/B.
+          last.confetti = opts.confetti !== undefined ? !!opts.confetti : festive(grade);
           last.particles = burst(Object.assign({}, opts, { origin: right }), grade, last.confetti);
-          buzz(grade === 'prima' ? 12 : 0);
+          buzz(festive(grade) ? 12 : 0);
           break;
         }
         case 'helped':
@@ -171,9 +176,9 @@
           break;
         case 'finish': {
           pulse(opts.origin, 'fx-stars', 700);
-          last.confetti = opts.confetti !== undefined ? !!opts.confetti : (opts.stars === 3 && grade === 'prima');
+          last.confetti = opts.confetti !== undefined ? !!opts.confetti : (opts.stars === 3 && festive(grade));
           last.particles = burst(Object.assign({}, opts, {
-            count: grade === 'prima' ? 40 : 22,
+            count: festive(grade) ? 40 : 22,
             origin: opts.origin || card,
           }), grade, last.confetti);
           break;

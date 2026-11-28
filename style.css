@@ -6,7 +6,10 @@
   --r: 18px;
 }
 body[data-theme="sun"] { --bg: #fff8ec; --accent: #f08c00; --soft: #ffeccc; }
+body[data-theme="leaf"] { --bg: #f1f9ee; --accent: #2e8b57; --soft: #dff3dd; }
+body[data-theme="violet"] { --bg: #f6f2fb; --accent: #7a4fb5; --soft: #ece2fa; }
 body[data-theme="sea"] { --bg: #eef6fb; --accent: #1478a8; --soft: #dcEEf7; }
+body[data-theme="ember"] { --bg: #fff5ed; --accent: #c2531f; --soft: #ffe4d3; }
 * { box-sizing: border-box; }
 html, body { margin: 0; }
 body {
@@ -30,7 +33,10 @@ button:disabled { cursor: default; }
   box-shadow: 0 2px 10px rgba(0,0,0,.06); transition: transform .1s;
 }
 .kid-card[data-theme="sun"] { border-color: #ffd8a0; }
+.kid-card[data-theme="leaf"] { border-color: #b7e3ae; }
+.kid-card[data-theme="violet"] { border-color: #d5bdf0; }
 .kid-card[data-theme="sea"] { border-color: #a9d6ec; }
+.kid-card[data-theme="ember"] { border-color: #f5c3a3; }
 .kid-card:active { transform: scale(.98); }
 .kid-emoji { font-size: 3.4rem; }
 .kid-name { font-size: 1.5rem; font-weight: 700; }

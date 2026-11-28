@@ -1,9 +1,13 @@
 // Palestra di logica: interfaccia, sessioni, progressi (salvati solo sul dispositivo).
 (() => {
-  // Per cambiare nomi o aggiungere una bambina basta modificare questa lista.
+  // Per cambiare etichette o aggiungere una classe basta modificare questa lista.
+  // tts = le domande vengono lette ad alta voce (prime due classi).
   const KIDS = [
-    { id: 'prima', name: 'Prima elementare', classe: '6 anni', grade: 'prima', emoji: '🌼', theme: 'sun' },
-    { id: 'quarta', name: 'Quarta elementare', classe: '9 anni', grade: 'quarta', emoji: '🚀', theme: 'sea' },
+    { id: 'prima', name: 'Prima elementare', classe: '6 anni', grade: 'prima', emoji: '🌼', theme: 'sun', tts: true },
+    { id: 'seconda', name: 'Seconda elementare', classe: '7 anni', grade: 'seconda', emoji: '🌿', theme: 'leaf', tts: true },
+    { id: 'terza', name: 'Terza elementare', classe: '8 anni', grade: 'terza', emoji: '🔎', theme: 'violet', tts: false },
+    { id: 'quarta', name: 'Quarta elementare', classe: '9 anni', grade: 'quarta', emoji: '🚀', theme: 'sea', tts: false },
+    { id: 'quinta', name: 'Quinta elementare', classe: '10 anni', grade: 'quinta', emoji: '🏅', theme: 'ember', tts: false },
   ];
   const CATS = {
     prima: [
@@ -14,6 +18,23 @@
       { id: 'storie', name: 'Prima e dopo', icon: '📖', gen: GP.storie },
       { id: 'griglie', name: 'La griglia magica', icon: '🧩', gen: GP.griglie },
     ],
+    seconda: [
+      { id: 'sequenze', name: 'Cosa viene dopo?', icon: '🔁', gen: G2.sequenze },
+      { id: 'intruso', name: 'Trova l’intruso', icon: '🕵️', gen: G2.intruso },
+      { id: 'salti', name: 'Conta a salti', icon: '🦘', gen: G2.salti },
+      { id: 'storie', name: 'Prima e dopo', icon: '📖', gen: G2.storie },
+      { id: 'griglie', name: 'La griglia magica', icon: '🧩', gen: G2.griglie },
+      { id: 'bilance', name: 'Quanto vale?', icon: '⚖️', gen: G2.bilance },
+    ],
+    terza: [
+      { id: 'successioni', name: 'Successioni', icon: '🔢', gen: G3.successioni },
+      { id: 'sudoku', name: 'Sudoku', icon: '🧩', gen: G3.sudoku },
+      { id: 'deduzione', name: 'Il detective', icon: '🕵️', gen: G3.deduzione },
+      { id: 'verofalso', name: 'Si può sapere?', icon: '🤔', gen: G3.verofalso },
+      { id: 'analogie', name: 'Analogie', icon: '🔗', gen: G3.analogie },
+      { id: 'bilance', name: 'Quanto vale?', icon: '⚖️', gen: G3.bilance },
+      { id: 'robot', name: 'Il robot', icon: '🤖', gen: G3.robot },
+    ],
     quarta: [
       { id: 'successioni', name: 'Successioni', icon: '🔢', gen: GQ.successioni },
       { id: 'sudoku', name: 'Sudoku', icon: '🧩', gen: GQ.sudoku },
@@ -22,6 +43,16 @@
       { id: 'analogie', name: 'Analogie', icon: '🔗', gen: GQ.analogie },
       { id: 'bilance', name: 'Quanto vale?', icon: '⚖️', gen: GQ.bilance },
       { id: 'robot', name: 'Il robot', icon: '🤖', gen: GQ.robot },
+    ],
+    quinta: [
+      { id: 'successioni', name: 'Successioni', icon: '🔢', gen: G5.successioni },
+      { id: 'sudoku', name: 'Sudoku', icon: '🧩', gen: G5.sudoku },
+      { id: 'deduzione', name: 'Il detective', icon: '🕵️', gen: G5.deduzione },
+      { id: 'verofalso', name: 'Si può sapere?', icon: '🤔', gen: G5.verofalso },
+      { id: 'analogie', name: 'Analogie', icon: '🔗', gen: G5.analogie },
+      { id: 'sistemi', name: 'La frutta segreta', icon: '🍎', gen: G5.sistemi },
+      { id: 'combinatoria', name: 'Quanti modi?', icon: '🎲', gen: G5.combinatoria },
+      { id: 'robot', name: 'Il robot', icon: '🤖', gen: G5.robot },
     ],
   };
   const MIX_LEN = 8, CAT_LEN = 6;
@@ -35,6 +66,7 @@
   DB.kids = DB.kids || {};
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) { /* storage pieno o disattivato */ } };
   const kidById = (id) => KIDS.find((k) => k.id === id);
+  const ttsOn = (kid) => !!kid.tts && 'speechSynthesis' in window;
   const kidState = (id) => (DB.kids[id] = DB.kids[id] || { cats: {}, seen: [], history: [], autoRead: true });
   const catState = (kid, cat) => {
     const k = kidState(kid);
@@ -86,7 +118,7 @@
     app.innerHTML = `
       <div class="bar"><button class="back" aria-label="Indietro">←</button><h2>${kid.emoji} ${esc(kid.name)}</h2></div>
       <button class="big-start" id="mix">▶ Allenamento misto <small>${MIX_LEN} esercizi</small></button>
-      ${kid.grade === 'prima' ? `<label class="toggle"><input type="checkbox" id="autoread" ${ks.autoRead ? 'checked' : ''}> 🔊 Leggi le domande ad alta voce</label>` : ''}
+      ${ttsOn(kid) ? `<label class="toggle"><input type="checkbox" id="autoread" ${ks.autoRead ? 'checked' : ''}> 🔊 Leggi le domande ad alta voce</label>` : ''}
       <label class="toggle"><input type="checkbox" id="fxon" ${ks.fx !== false ? 'checked' : ''}> ✨ Effetti e coriandoli</label>
       <h3 class="section">Oppure scegli un gioco</h3>
       <div class="cats">
@@ -132,7 +164,7 @@
     Object.assign(S, { ex, cat, level: cs.level, streak: cs.streak, errors: 0, hintsShown: 0, usedHint: false, done: false, sel: null });
     if (ex.type === 'sudoku') S.values = ex.puzzle.slice();
     renderExercise();
-    if (kid.grade === 'prima' && kidState(S.kid).autoRead) speak(ex.speak || ex.prompt);
+    if (ttsOn(kid) && kidState(S.kid).autoRead) speak(ex.speak || ex.prompt);
   }
 
   function maxErrors(ex) { return ex.type === 'choice' ? Math.min(3, ex.options.length - 1) : 3; }
@@ -168,7 +200,7 @@
       }
       answer = `<div class="rgrid" style="--n:${ex.N}">${head}${cells}</div>`;
     }
-    const canSpeak = kid.grade === 'prima' && 'speechSynthesis' in window;
+    const canSpeak = ttsOn(kid);
     app.innerHTML = `
       <div class="bar"><button class="back" aria-label="Esci">✕</button>
         <div class="progress"><i style="width:${pct}%"></i></div><span class="count">${S.i + 1}/${S.list.length}</span>
@@ -227,7 +259,7 @@
     const h = ex.hints[S.hintsShown++];
     app.querySelector('.hints').insertAdjacentHTML('beforeend', `<div class="hint">💡 ${esc(h)}</div>`);
     if (manual) S.usedHint = true;
-    if (kidById(S.kid).grade === 'prima' && kidState(S.kid).autoRead) speak(h.replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF]/gu, ''));
+    if (ttsOn(kidById(S.kid)) && kidState(S.kid).autoRead) speak(h.replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF]/gu, ''));
   }
 
   function isCorrect(ex, v) {
@@ -275,7 +307,7 @@
     }
     feedback(`<b>Ecco come si ragiona:</b> ${esc(ex.explain)}`, 'explain');
     fx('reflect', { grade: kidById(S.kid).grade, origin: app.querySelector('.feedback.explain') });
-    if (kidById(S.kid).grade === 'prima' && kidState(S.kid).autoRead) speak(ex.explain.replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF]/gu, ''));
+    if (ttsOn(kidById(S.kid)) && kidState(S.kid).autoRead) speak(ex.explain.replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF]/gu, ''));
     finish('failed');
   }
 
@@ -330,7 +362,7 @@
     const list = S.list.every((c) => c === S.list[0]) ? S.list : null;
     app.querySelector('#again').onclick = () => startSession(kid.id, list || pickMix(kid.id));
     app.querySelector('#menu').onclick = () => kidHome(kid.id);
-    if (kid.grade === 'prima' && kidState(kid.id).autoRead) speak(stars === 3 ? 'Fantastico!' : 'Bel lavoro!');
+    if (ttsOn(kid) && kidState(kid.id).autoRead) speak(stars === 3 ? 'Fantastico!' : 'Bel lavoro!');
   }
 
   function parents() {

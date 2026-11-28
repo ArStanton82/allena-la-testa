@@ -1,17 +1,19 @@
-// Verifica i generatori in Node: 2000 esercizi per gioco e livello, invarianti rigorose.
+// Verifica i generatori in Node: migliaia di esercizi per gioco e livello, invarianti rigorose.
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const ctx = { console, Math }; vm.createContext(ctx);
-vm.runInContext(['util.js', 'data.js', 'gen-prima.js', 'gen-quarta.js'].map((f) => fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8')).join('\n')
-  + '\nObject.assign(this,{R,GP,GQ,pickItem,DEDUZIONE,VEROFALSO,ANALOGIE});', ctx);
-let fails = 0; const fail = (m) => { if (fails++ < 30) console.log('FAIL', m); };
+vm.runInContext(['util.js', 'data.js', 'data-classi.js', 'gen-prima.js', 'gen-quarta.js', 'gen-classi.js']
+  .map((f) => fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8')).join('\n')
+  + '\nObject.assign(this,{R,GP,GQ,G2,G3,G5,GC,pickItem,DEDUZIONE,VEROFALSO,ANALOGIE,DEDUZIONE_3,VEROFALSO_3,ANALOGIE_3,DEDUZIONE_5,VEROFALSO_5,ANALOGIE_5,SI_NO_NSP});', ctx);
+let fails = 0; const fail = (m) => { if (fails++ < 40) console.log('FAIL', m); };
 const N = Number(process.env.N || 2000);
+
 const check = (name, gen) => {
   for (const lv of [1, 2, 3, 4]) for (let k = 0; k < N; k++) {
     const kid = { seen: [] };
     const ex = gen(lv, kid);
     const tag = `${name} L${lv}`;
     if (!ex.prompt || !Array.isArray(ex.hints) || !ex.hints.length || !ex.explain) fail(`${tag} campi mancanti`);
-    if (/undefined|NaN/.test(JSON.stringify(ex))) { fail(`${tag} undefined/NaN: ${JSON.stringify(ex).slice(0,200)}`); }
+    if (/undefined|NaN/.test(JSON.stringify(ex))) fail(`${tag} undefined/NaN: ${JSON.stringify(ex).slice(0, 200)}`);
     if (ex.type === 'choice') {
       const h = ex.options.map((o) => o.html);
       if (new Set(h).size !== h.length) fail(`${tag} opzioni duplicate ${h}`);
@@ -22,22 +24,29 @@ const check = (name, gen) => {
     } else if (ex.type === 'sudoku') {
       const { N: n, BR, BC, puzzle, solution } = ex;
       for (let i = 0; i < n * n; i++) if (puzzle[i] && puzzle[i] !== solution[i]) fail(`${tag} puzzle≠soluzione`);
-      for (let r = 0; r < n; r++) { const row = solution.slice(r*n, r*n+n); if (new Set(row).size !== n) fail(`${tag} riga`); }
-      for (let c = 0; c < n; c++) { const col = []; for (let r = 0; r < n; r++) col.push(solution[r*n+c]); if (new Set(col).size !== n) fail(`${tag} colonna`); }
-      for (let br = 0; br < n; br += BR) for (let bc = 0; bc < n; bc += BC) { const b = []; for (let r = br; r < br+BR; r++) for (let c = bc; c < bc+BC; c++) b.push(solution[r*n+c]); if (new Set(b).size !== n) fail(`${tag} riquadro`); }
+      for (let r = 0; r < n; r++) { const row = solution.slice(r * n, r * n + n); if (new Set(row).size !== n) fail(`${tag} riga`); }
+      for (let c = 0; c < n; c++) { const col = []; for (let r = 0; r < n; r++) col.push(solution[r * n + c]); if (new Set(col).size !== n) fail(`${tag} colonna`); }
+      for (let br = 0; br < n; br += BR) for (let bc = 0; bc < n; bc += BC) { const b = []; for (let r = br; r < br + BR; r++) for (let c = bc; c < bc + BC; c++) b.push(solution[r * n + c]); if (new Set(b).size !== n) fail(`${tag} riquadro`); }
       if (ctx.GQ.solveCount(puzzle.slice(), n, BR, BC, 2) !== 1) fail(`${tag} soluzione non unica`);
-      if (k < 200) (globalThis.giv = globalThis.giv || {})[tag] = [...((globalThis.giv||{})[tag]||[]), puzzle.filter(Boolean).length];
+      if (k < 200) (globalThis.giv = globalThis.giv || {})[tag] = [...((globalThis.giv || {})[tag] || []), puzzle.filter(Boolean).length];
       if (k > 200 && lv >= 3) break;
     } else if (ex.type === 'cell') {
       if (!(ex.answer >= 0 && ex.answer < ex.N * ex.N)) fail(`${tag} cella fuori griglia`);
-      // ricalcola il percorso
-      const D = { '↑': [-1,0], '↓': [1,0], '←': [0,-1], '→': [0,1] };
+      const D = { '↑': [-1, 0], '↓': [1, 0], '←': [0, -1], '→': [0, 1] };
       const mk = Number(Object.keys(ex.marks)[0]);
       let r, c;
-      if (lv < 3) { r = Math.floor(mk / ex.N); c = mk % ex.N; for (const m of ex.moves) { r += D[m][0]; c += D[m][1]; if (r<0||c<0||r>=ex.N||c>=ex.N) fail(`${tag} esce`); } if (r*ex.N+c !== ex.answer) fail(`${tag} arrivo sbagliato`); }
-      else { r = Math.floor(ex.answer / ex.N); c = ex.answer % ex.N; for (const m of ex.moves) { r += D[m][0]; c += D[m][1]; } if (r*ex.N+c !== mk) fail(`${tag} partenza sbagliata`); }
+      if (ex.reverse) {
+        r = Math.floor(ex.answer / ex.N); c = ex.answer % ex.N;
+        for (const m of ex.moves) { r += D[m][0]; c += D[m][1]; }
+        if (r * ex.N + c !== mk) fail(`${tag} partenza sbagliata`);
+      } else {
+        r = Math.floor(mk / ex.N); c = mk % ex.N;
+        for (const m of ex.moves) { r += D[m][0]; c += D[m][1]; if (r < 0 || c < 0 || r >= ex.N || c >= ex.N) fail(`${tag} esce`); }
+        if (r * ex.N + c !== ex.answer) fail(`${tag} arrivo sbagliato`);
+      }
     } else fail(`${tag} tipo sconosciuto ${ex.type}`);
-    if (name === 'prima.griglie') {
+    // Quadrati latini (prima e seconda): il ❓ deve avere un solo candidato.
+    if (ex.grid && ex.ask !== undefined) {
       const want = { 1: 1, 2: 3, 3: 5, 4: 6 }[lv];
       if (ex.hidden.length !== want) fail(`${tag} nascoste ${ex.hidden.length}`);
       const r = Math.floor(ex.ask / 3), c = ex.ask % 3;
@@ -53,21 +62,55 @@ const check = (name, gen) => {
     }
   }
 };
+
 for (const [k, g] of Object.entries(ctx.GP)) check('prima.' + k, g);
-for (const [k, g] of Object.entries(ctx.GQ)) if (k !== 'solveCount') check('quarta.' + k, g);
-// dati scritti a mano
-for (const it of ctx.DEDUZIONE) if (!(it.a >= 0 && it.a < it.opts.length)) fail('deduzione ' + it.id);
-for (const it of ctx.VEROFALSO) if (!(it.a >= 0 && it.a < 3)) fail('verofalso ' + it.id);
-for (const it of ctx.ANALOGIE) if (!it.opts.includes(it.a) || new Set(it.opts).size !== 4) fail('analogia ' + it.id);
-const ids = [...ctx.DEDUZIONE, ...ctx.VEROFALSO, ...ctx.ANALOGIE].map((x) => x.id);
-if (new Set(ids).size !== ids.length) fail('id duplicati');
-const lvCount = (L) => [1,2,3,4].map((l) => L.filter((x) => x.level === l).length).join('/');
-console.log('item scritti a mano (L1/L2/L3/L4): deduzione', lvCount(ctx.DEDUZIONE), 'vero/falso', lvCount(ctx.VEROFALSO), 'analogie', lvCount(ctx.ANALOGIE));
-for (const [n, L] of [['deduzione', ctx.DEDUZIONE], ['verofalso', ctx.VEROFALSO], ['analogie', ctx.ANALOGIE]])
-  for (const lv of [1, 2, 3, 4]) if (L.filter((x) => x.level === lv).length < 6) fail(`${n} L${lv}: meno di 6 esercizi scritti a mano`);
+for (const [k, g] of Object.entries(ctx.GQ)) if (!['solveCount', 'makeSudoku'].includes(k)) check('quarta.' + k, g);
+for (const [k, g] of Object.entries(ctx.G2)) check('seconda.' + k, g);
+for (const [k, g] of Object.entries(ctx.G3)) check('terza.' + k, g);
+for (const [k, g] of Object.entries(ctx.G5)) check('quinta.' + k, g);
+
+// ---------- dati scritti a mano ----------------------------------------------
+const CHOICE_BANKS = [['deduzione', ctx.DEDUZIONE], ['deduzione3', ctx.DEDUZIONE_3], ['deduzione5', ctx.DEDUZIONE_5]];
+const VF_BANKS = [['verofalso', ctx.VEROFALSO], ['verofalso3', ctx.VEROFALSO_3], ['verofalso5', ctx.VEROFALSO_5]];
+const ANA_BANKS = [['analogie', ctx.ANALOGIE], ['analogie3', ctx.ANALOGIE_3], ['analogie5', ctx.ANALOGIE_5]];
+const ALL = [...CHOICE_BANKS, ...VF_BANKS, ...ANA_BANKS];
+const allIds = [];
+
+for (const [name, L] of CHOICE_BANKS) {
+  for (const it of L) {
+    allIds.push(it.id);
+    if (!(it.a >= 0 && it.a < it.opts.length)) fail(`${name} ${it.id}: indice risposta`);
+    if (new Set(it.opts).size !== it.opts.length) fail(`${name} ${it.id}: opzioni duplicate`);
+  }
+}
+for (const [name, L] of VF_BANKS) {
+  for (const it of L) { allIds.push(it.id); if (!(it.a >= 0 && it.a < 3)) fail(`${name} ${it.id}: risposta VF`); }
+}
+for (const [name, L] of ANA_BANKS) {
+  for (const it of L) {
+    allIds.push(it.id);
+    if (!it.opts.includes(it.a) || new Set(it.opts).size !== 4) fail(`${name} ${it.id}: analogia`);
+    if (!Array.isArray(it.q) || it.q.length !== 3) fail(`${name} ${it.id}: terna`);
+  }
+}
+if (new Set(allIds).size !== allIds.length) fail('id duplicati fra le banche');
+
+for (const [name, L] of ALL) {
+  for (const it of L) {
+    if (!it.q || !it.explain || /undefined|NaN/.test(it.q + it.explain)) fail(`${name} ${it.id}: testo mancante`);
+    if (it.hints && (!Array.isArray(it.hints) || !it.hints.length)) fail(`${name} ${it.id}: aiutini vuoti`);
+    if (![1, 2, 3, 4].includes(it.level)) fail(`${name} ${it.id}: livello ${it.level}`);
+  }
+  const counts = [1, 2, 3, 4].map((l) => L.filter((x) => x.level === l).length);
+  console.log(`item scritti a mano ${name} (L1/L2/L3/L4):`, counts.join('/'));
+  counts.forEach((n, i) => { if (n < 6) fail(`${name} L${i + 1}: meno di 6 esercizi scritti a mano`); });
+}
+
 for (const [t, a] of Object.entries(globalThis.giv || {})) console.log(`${t}: numeri dati min ${Math.min(...a)} max ${Math.max(...a)}`);
 // esempi leggibili
-for (const lv of [1,2,3,4]) { const e = ctx.GQ.successioni(lv); console.log(`succ L${lv}:`, e.body.replace(/<[^>]+>/g,''), '→', e.answer); }
-for (const lv of [1,2,3,4]) { const e = ctx.GQ.bilance(lv); console.log(`bilance L${lv}:`, e.body.replace(/<\/div>/g,' | ').replace(/<[^>]+>/g,''), '→', e.answer); }
+for (const lv of [1, 2, 3, 4]) {
+  const e = ctx.G5.successioni(lv); console.log(`succ5 L${lv}:`, e.body.replace(/<[^>]+>/g, ''), '→', e.answer);
+  const b = ctx.G2.salti(lv); console.log(`salti2 L${lv}:`, b.body.replace(/<[^>]+>/g, ''), '→', b.options[b.answer].html);
+}
 console.log(fails ? `FALLITI: ${fails}` : 'TUTTO OK');
 process.exit(fails ? 1 : 0);

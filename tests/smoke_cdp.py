@@ -64,14 +64,18 @@ async def main():
             for d in ('Runtime.enable', 'Page.enable', 'Log.enable'): await c.send(d)
             await c.send('Emulation.setDeviceMetricsOverride', {'width': 390, 'height': 844, 'deviceScaleFactor': 2, 'mobile': True})
             await c.ev("localStorage.clear(); location.reload(); 1"); await asyncio.sleep(1)
-            ok('home con 2 classi', await c.ev("document.querySelectorAll('.kid-card').length") == 2)
+            ok('home con 5 classi', await c.ev("document.querySelectorAll('.kid-card').length") == 5)
+            ok('etichette neutre, nessun nome di minore', await c.ev("!/Benedetta|Greta/.test(document.body.innerText)"))
             await c.shot('01-home.png')
             L = await c.ev(LAYOUT); ok('home: nessun traboccamento a 390px', L['sw'] <= L['vw'], L)
 
-            for kid, grade in (('prima', 'prima'), ('quarta', 'quarta')):
+            KIDS = [('prima', 'prima'), ('seconda', 'seconda'), ('terza', 'terza'), ('quarta', 'quarta'), ('quinta', 'quinta')]
+            for kid, grade in KIDS:
                 await c.ev(f"__app.kidHome('{kid}'); 1")
                 ncat = await c.ev(f"__app.CATS.{grade}.length")
                 ok(f'{kid}: menu con {ncat} giochi', await c.ev("document.querySelectorAll('.cat-card').length") == ncat)
+                tts = await c.ev("!!document.querySelector('#autoread')")
+                ok(f'{kid}: lettura ad alta voce solo nelle prime due', tts == (kid in ('prima', 'seconda')), tts)
                 await c.shot(f'02-menu-{kid}.png')
                 cats = await c.ev(f"JSON.stringify(__app.CATS.{grade}.map(c => c.id))")
                 for cat in cats:
@@ -135,10 +139,16 @@ async def main():
             db2 = await c.ev("localStorage.getItem('logica.v1')")
             ok('progressi salvati dopo ricarica', db1 and db1 == db2)
             h = await c.ev("JSON.stringify(Object.fromEntries(Object.entries(__app.DB().kids).map(([k,v]) => [k, v.history.length])))")
-            ok('storico registrato per entrambe', h.get('prima', 0) >= 36 and h.get('quarta', 0) >= 42, h)
+            expected = {}
+            for k, g in KIDS:
+                expected[k] = 8 * int(await c.ev(f"__app.CATS.{g}.length")) + 8
+            ok('storico registrato per tutte le 5 classi', all(h.get(k, 0) >= expected[k] for k, _ in KIDS),
+               {'storico': h, 'minimo': expected})
             await c.ev("__app.parents(); 1")
             L = await c.ev(LAYOUT); ok('genitori: nessun traboccamento a 390px', L['sw'] <= L['vw'], L)
-            ok('genitori: tabelle', await c.ev("document.querySelectorAll('.parent table tbody tr').length") == 13)
+            rows_expected = sum([int(await c.ev(f"__app.CATS.{g}.length")) for _, g in KIDS])
+            ok('genitori: righe per tutte le classi', await c.ev("document.querySelectorAll('.parent table tbody tr').length") == rows_expected, rows_expected)
+            ok('genitori: 5 sezioni', await c.ev("document.querySelectorAll('section.parent').length") == 5)
             await c.shot('06-genitori.png')
             # ---------- effetti di feedback ----------
             await c.send('Emulation.setDeviceMetricsOverride', {'width': 390, 'height': 844, 'deviceScaleFactor': 2, 'mobile': True})
@@ -185,6 +195,16 @@ async def main():
             await asyncio.sleep(.12)
             await c.shot('09-fx-quarta-B-coriandoli.png')
             ok('FX: variante B genera particelle', await c.ev("__app.fxState().last.particles") > 0)
+            # Registro per età: seconda festosa come la prima, terza sobria come la quarta.
+            await c.ev("__app.startSession('seconda', ['sequenze']); __app.correct(); 1")
+            st = await jev(c, "JSON.stringify(__app.fxState().last)")
+            ok('FX: seconda vivace (coriandoli)', st['kind'] == 'perfect' and st['confetti'] and st['particles'] > 0, st)
+            await c.ev("__app.startSession('terza', ['successioni']); __app.correct(); 1")
+            st = await jev(c, "JSON.stringify(__app.fxState().last)")
+            ok('FX: terza sobria (nessun coriandolo)', st['kind'] == 'perfect' and not st['confetti'] and st['particles'] == 0, st)
+            await c.ev("__app.startSession('quinta', ['sistemi']); __app.correct(); 1")
+            st = await jev(c, "JSON.stringify(__app.fxState().last)")
+            ok('FX: quinta sobria (nessun coriandolo)', st['kind'] == 'perfect' and not st['confetti'] and st['particles'] == 0, st)
             # prefers-reduced-motion: solo colore, zero particelle
             await c.send('Emulation.setEmulatedMedia', {'features': [{'name': 'prefers-reduced-motion', 'value': 'reduce'}]})
             await c.ev("__app.startSession('prima', ['sequenze']); __app.correct(); 1")
