@@ -91,6 +91,13 @@ async def main():
             st = await jev("JSON.stringify(__app.fxState().last)")
             ok('coriandoli sul perfetto (seconda)', st['kind'] == 'perfect' and st['confetti'] and st['particles'] > 0, st)
             ok('3 pallini della streak', await ev("document.querySelectorAll('.streak i').length") == 3)
+            # Sezione Studio servita dalla pagina pubblicata.
+            await ev("__app.kidHome('quarta'); document.querySelector('#studio').click(); 1")
+            ok('studio: unità pubblicate', await ev("document.querySelectorAll('.unit-card').length") == 5)
+            await ev("document.querySelectorAll('.unit-card')[0].click(); document.querySelector('#ver').click(); 1")
+            ok('studio: verifica da 8 esercizi', await ev("__app.S().list.length") == 8)
+            ok('studio: nessun aiutino in verifica', await ev("!document.querySelector('.hint-btn')"))
+            await ev("for (let k = 0; k < 8; k++) { __app.correct(); } 1")
     finally:
         p.kill()
     print('OK' if not BAD else 'FALLITI: ' + ', '.join(BAD))

@@ -118,6 +118,7 @@
     app.innerHTML = `
       <div class="bar"><button class="back" aria-label="Indietro">←</button><h2>${kid.emoji} ${esc(kid.name)}</h2></div>
       <button class="big-start" id="mix">▶ Allenamento misto <small>${MIX_LEN} esercizi</small></button>
+      ${ST.units(kid.grade).length ? `<button class="big-start studio" id="studio">📚 Studio <small>le materie di classe, con voto finale</small></button>` : ''}
       ${ttsOn(kid) ? `<label class="toggle"><input type="checkbox" id="autoread" ${ks.autoRead ? 'checked' : ''}> 🔊 Leggi le domande ad alta voce</label>` : ''}
       <label class="toggle"><input type="checkbox" id="fxon" ${ks.fx !== false ? 'checked' : ''}> ✨ Effetti e coriandoli</label>
       <h3 class="section">Oppure scegli un gioco</h3>
@@ -130,6 +131,8 @@
       </div>`;
     app.querySelector('.back').onclick = home;
     app.querySelector('#mix').onclick = () => startSession(id, pickMix(id));
+    const sb = app.querySelector('#studio');
+    if (sb) sb.onclick = () => studioHome(id);
     const ar = app.querySelector('#autoread');
     if (ar) ar.onchange = () => { ks.autoRead = ar.checked; save(); };
     const fxBox = app.querySelector('#fxon');
@@ -148,17 +151,62 @@
     return R.shuffle(list.slice(0, MIX_LEN));
   }
 
-  function startSession(kidId, list) {
+  // ---------- studio (esercizi sulle materie di classe) ----------
+  const studioState = (id) => (kidState(id).studio = kidState(id).studio || {});
+  const votoOf = (kidId, sid) => { const v = studioState(kidId)[sid]; return v ? v.best : null; };
+
+  function studioHome(id) {
+    const kid = kidById(id);
+    S = null; setTheme(kid.theme); syncFx(id);
+    const units = ST.units(kid.grade);
+    app.innerHTML = `
+      <div class="bar"><button class="back" aria-label="Indietro">←</button><h2>📚 Studio · ${esc(kid.name)}</h2></div>
+      <p class="note">Gli esercizi seguono <b>quello che la classe sta facendo</b>, preso dal registro.
+        «Ripassa» ti dà gli aiutini, «Verifica» ti mette un voto alla fine su ${ST.VERIFICA_LEN} esercizi.</p>
+      ${units.length ? `<div class="units">${units.map((u) => {
+        const v = votoOf(id, u.id);
+        return `<button class="unit-card" data-unit="${u.id}">
+          <span class="unit-top">${u.icon} ${esc(u.materia)}</span>
+          <span class="unit-title">${esc(u.titolo)}</span>
+          <span class="unit-meta">${esc(u.dal)} · ${v ? `voto migliore <b>${v}</b>/10` : 'ancora da provare'}</span></button>`;
+      }).join('')}</div>` : '<p>Nessuna unità ancora per questa classe.</p>'}`;
+    app.querySelector('.back').onclick = () => kidHome(id);
+    app.querySelectorAll('.unit-card').forEach((b) => (b.onclick = () => unitScreen(id, b.dataset.unit)));
+  }
+
+  function unitScreen(id, unitId) {
+    const kid = kidById(id), u = ST.unitById(kid.grade, unitId);
+    if (!u) return studioHome(id);
+    const st = studioState(id)[u.id];
+    app.innerHTML = `
+      <div class="bar"><button class="back" aria-label="Indietro">←</button><h2>${u.icon} ${esc(u.titolo)}</h2></div>
+      <div class="card">
+        <div class="cat-line">${esc(u.materia)} <span class="lvl">${esc(u.dal)}</span></div>
+        <p class="note">${esc(u.nota)}</p>
+        ${st ? `<p class="note">Verifiche fatte: <b>${st.n}</b> · voto migliore: <b>${st.best}</b>/10 · ultimo: <b>${st.last}</b>/10</p>` : ''}
+        <div class="actions center">
+          <button class="hint-btn" id="rip">📖 Ripassa (${Math.min(6, u.items.length)} esercizi)</button>
+          <button class="next-btn" id="ver">✅ Verifica (${ST.VERIFICA_LEN} esercizi, voto)</button>
+        </div>
+      </div>`;
+    app.querySelector('.back').onclick = () => studioHome(id);
+    app.querySelector('#rip').onclick = () => startSession(id, ST.ripassaList(u), { mode: 'studio', noHints: false });
+    app.querySelector('#ver').onclick = () => startSession(id, ST.verificaList(u), { mode: 'studio', noHints: true });
+  }
+
+  function startSession(kidId, list, opts) {
     syncFx(kidId);
-    S = { kid: kidId, list, i: 0, results: [] };
+    S = { kid: kidId, list, i: 0, results: [], mode: (opts && opts.mode) || 'logica', hints: !(opts && opts.noHints) };
     nextExercise();
   }
 
   function nextExercise() {
     if (S.i >= S.list.length) return endScreen();
     const kid = kidById(S.kid);
-    const cat = CATS[kid.grade].find((c) => c.id === S.list[S.i]);
-    const cs = catState(S.kid, cat.id);
+    const entry = S.list[S.i];
+    const cat = typeof entry === 'string' ? CATS[kid.grade].find((c) => c.id === entry) : entry;
+    const studio = S.mode === 'studio';
+    const cs = studio ? { level: 2, streak: 0 } : catState(S.kid, cat.id);
     const ex = cat.gen(cs.level, kidState(S.kid));
     save(); // pickItem aggiorna gli esercizi già visti
     Object.assign(S, { ex, cat, level: cs.level, streak: cs.streak, errors: 0, hintsShown: 0, usedHint: false, done: false, sel: null });
@@ -201,23 +249,28 @@
       answer = `<div class="rgrid" style="--n:${ex.N}">${head}${cells}</div>`;
     }
     const canSpeak = ttsOn(kid);
+    const verif = S.mode === 'studio' && !S.hints;
     app.innerHTML = `
       <div class="bar"><button class="back" aria-label="Esci">✕</button>
         <div class="progress"><i style="width:${pct}%"></i></div><span class="count">${S.i + 1}/${S.list.length}</span>
-        <span class="streak" title="3 risposte perfette di fila sbloccano un livello" aria-label="${S.streak} risposte perfette di fila su 3">${[1, 2, 3].map((i) => `<i class="${i <= S.streak ? 'on' : ''}"></i>`).join('')}</span></div>
+        ${S.mode === 'studio' ? '' : `<span class="streak" title="3 risposte perfette di fila sbloccano un livello" aria-label="${S.streak} risposte perfette di fila su 3">${[1, 2, 3].map((i) => `<i class="${i <= S.streak ? 'on' : ''}"></i>`).join('')}</span>`}</div>
       <div class="card ex ${ex.type === 'sudoku' && ex.N > 6 ? 'wide' : ''}" data-type="${ex.type}">
-        <div class="cat-line">${cat.icon} ${cat.name} <span class="lvl">livello ${levelDots(level)}</span></div>
+        <div class="cat-line">${cat.icon} ${cat.name} <span class="lvl">${S.mode === 'studio' ? (verif ? 'verifica' : 'ripasso') : 'livello ' + levelDots(level)}</span></div>
         <h2 class="prompt">${esc(ex.prompt)} ${canSpeak ? '<button class="say" aria-label="Ascolta">🔊</button>' : ''}</h2>
-        <div class="body">${ex.body}</div>
+        <div class="body">${ex.body || ''}</div>
         <div class="answer">${answer}</div>
         <div class="hints"></div>
         <div class="feedback" aria-live="polite"></div>
-        <div class="actions"><button class="hint-btn">💡 Aiutino</button><button class="next-btn hidden">Avanti ➜</button></div>
+        <div class="actions">${S.hints ? '<button class="hint-btn">💡 Aiutino</button>' : '<span></span>'}<button class="next-btn hidden">Avanti ➜</button></div>
       </div>`;
-    app.querySelector('.back').onclick = () => { if (confirm('Vuoi uscire dall’allenamento?')) kidHome(S.kid); };
+    app.querySelector('.back').onclick = () => {
+      if (S.mode === 'studio') return studioHome(S.kid);
+      if (confirm('Vuoi uscire dall’allenamento?')) kidHome(S.kid);
+    };
     const say = app.querySelector('.say');
     if (say) say.onclick = () => speak(ex.speak || ex.prompt);
-    app.querySelector('.hint-btn').onclick = () => showHint(true);
+    const hb = app.querySelector('.hint-btn');
+    if (hb) hb.onclick = () => showHint(true);
     app.querySelector('.next-btn').onclick = () => { S.i++; nextExercise(); };
 
     if (ex.type === 'choice') app.querySelectorAll('.opt').forEach((b) => (b.onclick = () => answer_(Number(b.dataset.i), b)));
@@ -269,6 +322,7 @@
 
   function answer_(v, btn) {
     if (S.done) return;
+    if (S.mode === 'studio' && !S.hints) return answerVerifica(v, btn);
     const ex = S.ex;
     if (ex.type === 'sudoku' && v.includes(0)) { feedback('Riempi prima tutte le caselle vuote.', 'info'); return; }
     if (isCorrect(ex, v)) {
@@ -293,6 +347,41 @@
     showHint(false);
   }
 
+  // Verifica: un tentativo solo, si va avanti comunque, il voto arriva alla fine.
+  const plain = (h) => String(h).replace(/<[^>]+>/g, '');
+
+  function answerVerifica(v, btn) {
+    const ex = S.ex;
+    if (ex.type === 'sudoku' && v.includes(0)) { feedback('Riempi prima tutte le caselle vuote.', 'info'); return; }
+    if (isCorrect(ex, v)) {
+      if (btn) btn.classList.add('right');
+      if (ex.type === 'sudoku') app.querySelectorAll('.sc.free').forEach((c) => c.classList.add('right'));
+      feedback('👍 Giusto!', 'ok');
+      return finishVerifica(true);
+    }
+    if (btn) btn.classList.add('wrong');
+    const giusta = ex.type === 'choice' ? plain(ex.options[ex.answer].html) : ex.answer;
+    if (ex.type === 'choice') app.querySelectorAll('.opt')[ex.answer].classList.add('right', 'reveal');
+    if (ex.type === 'number') app.querySelector('#num').value = ex.answer;
+    feedback(`✗ La risposta era <b>${esc(giusta)}</b>.<div class="why">${esc(ex.explain)}</div>`, 'explain');
+    fx('think', { grade: kidById(S.kid).grade });
+    if (ttsOn(kidById(S.kid)) && kidState(S.kid).autoRead) speak(`La risposta era ${giusta}. ${ex.explain}`);
+    finishVerifica(false);
+  }
+
+  function finishVerifica(ok) {
+    S.done = true;
+    S.results.push({ cat: S.cat, result: ok ? 'perfect' : 'failed', ex: S.ex });
+    app.querySelectorAll('.opt, .rc, .pk, .sc, .num-form button, #sud-check').forEach((b) => (b.disabled = true));
+    const nb = app.querySelector('.next-btn');
+    nb.classList.remove('hidden');
+    nb.textContent = S.i + 1 >= S.list.length ? 'Voto 🏁' : 'Avanti ➜';
+    nb.focus();
+    const wait = ok ? 800 : 2600;
+    const tok = S;
+    setTimeout(() => { if (S === tok && S.done) { S.i++; nextExercise(); } }, wait);
+  }
+
   function reveal() {
     const ex = S.ex;
     if (ex.type === 'choice') app.querySelectorAll('.opt')[ex.answer].classList.add('right', 'reveal');
@@ -314,15 +403,18 @@
   // Livello adattivo: 3 perfetti di fila → si sale (fino al 4); un esercizio non risolto → si scende.
   function finish(result) {
     S.done = true;
+    const studio = S.mode === 'studio';
     const cs = catState(S.kid, S.cat.id);
-    cs.n++; cs[result]++;
     let change = '';
-    if (result === 'perfect') {
-      cs.streak++;
-      if (cs.streak >= 3 && cs.level < 4) { cs.level++; cs.streak = 0; change = 'up'; }
-    } else {
-      cs.streak = 0;
-      if (result === 'failed' && cs.level > 1) { cs.level--; change = 'down'; }
+    if (!studio) {
+      cs.n++; cs[result]++;
+      if (result === 'perfect') {
+        cs.streak++;
+        if (cs.streak >= 3 && cs.level < 4) { cs.level++; cs.streak = 0; change = 'up'; }
+      } else {
+        cs.streak = 0;
+        if (result === 'failed' && cs.level > 1) { cs.level--; change = 'down'; }
+      }
     }
     const ks = kidState(S.kid);
     ks.history.push({ t: Date.now(), cat: S.cat.id, level: S.level, result });
@@ -344,6 +436,7 @@
   }
 
   function endScreen() {
+    if (S.mode === 'studio') return endStudio();
     const kid = kidById(S.kid);
     const p = S.results.filter((r) => r.result === 'perfect').length;
     const h = S.results.filter((r) => r.result === 'helped').length;
@@ -363,6 +456,50 @@
     app.querySelector('#again').onclick = () => startSession(kid.id, list || pickMix(kid.id));
     app.querySelector('#menu').onclick = () => kidHome(kid.id);
     if (ttsOn(kid) && kidState(kid.id).autoRead) speak(stars === 3 ? 'Fantastico!' : 'Bel lavoro!');
+  }
+
+  // Fine di una sessione di studio: voto su 10 solo per la verifica, poi cosa ripassare.
+  function endStudio() {
+    const kid = kidById(S.kid);
+    const unit = (S.list[0] && S.list[0].unit) || null;
+    const verif = !S.hints;
+    const tot = S.results.length;
+    const okr = S.results.filter((r) => r.result === 'perfect').length;
+    const sbagliati = S.results.filter((r) => r.result !== 'perfect');
+    let v = null, band = '';
+    if (verif && unit) {
+      v = ST.voto(okr, tot);
+      const st = studioState(S.kid);
+      const rec = (st[unit.id] = st[unit.id] || { n: 0, best: 0, last: 0 });
+      rec.n++; rec.last = v; rec.best = Math.max(rec.best, v); save();
+      band = v >= 9 ? 'Ottimo: questa parte la sai.' : v >= 7 ? 'Bene: manca poco per averla tutta.'
+        : v >= 6 ? 'Sufficiente: rileggi con calma i punti sbagliati.' : 'Da riprendere: rileggi e poi riprova.';
+    } else {
+      band = okr === tot ? 'Tutto giusto: ora puoi provare la verifica.' : 'Ripassa i punti sbagliati e riprova.';
+    }
+    app.innerHTML = `
+      <div class="card end">
+        ${v === null ? `<div class="stars">${'⭐'.repeat(Math.max(1, Math.round((okr / tot) * 3)))}</div><h2>Ripasso fatto</h2>`
+          : `<div class="grade ${v >= 7 ? 'good' : v >= 6 ? 'mid' : 'weak'}"><b>${v}</b><small>/10</small></div><h2>${esc(band)}</h2>`}
+        <p class="summary">${unit ? esc(unit.icon + ' ' + unit.titolo) : ''} · ${okr} giusti su ${tot}</p>
+        ${sbagliati.length ? `<h3 class="section">Da ripassare</h3>
+          <ol class="res">${sbagliati.map((r) => `<li><b>${esc(r.ex.prompt)}</b><br><span class="note">${esc(r.ex.explain)}</span></li>`).join('')}</ol>` : ''}
+        <div class="actions center">
+          ${unit && verif ? '<button class="ok" id="again">Riprova la verifica</button>' : '<button class="ok" id="again">Ancora</button>'}
+          ${unit && verif ? '<button class="link" id="rip">Prima ripasso</button>' : unit ? '<button class="link" id="ver">Prova la verifica</button>' : ''}
+          <button class="link" id="menu">Menu</button>
+        </div>
+      </div>`;
+    if (ttsOn(kid) && kidState(kid.id).autoRead) speak(band);
+    if (unit) {
+      app.querySelector('#again').onclick = () => (verif
+        ? startSession(kid.id, ST.verificaList(unit), { mode: 'studio', noHints: true })
+        : startSession(kid.id, ST.ripassaList(unit), { mode: 'studio' }));
+      const rp = app.querySelector('#rip'), vr = app.querySelector('#ver');
+      if (rp) rp.onclick = () => startSession(kid.id, ST.ripassaList(unit), { mode: 'studio' });
+      if (vr) vr.onclick = () => startSession(kid.id, ST.verificaList(unit), { mode: 'studio', noHints: true });
+    }
+    app.querySelector('#menu').onclick = () => studioHome(kid.id);
   }
 
   function parents() {
@@ -391,6 +528,18 @@
           <h3>${k.emoji} ${esc(k.name)} <small>(${k.classe})</small></h3>
           <p>Esercizi negli ultimi 7 giorni: <b>${week}</b> · in totale: <b>${ks.history.length}</b></p>
           <div class="table-wrap"><table><thead><tr><th>Gioco</th><th>Livello</th><th>Fatti</th><th>Perfetti</th><th>Non risolti</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+          ${(() => {
+            const us = ST.units(k.grade);
+            if (!us.length) return '';
+            const st = studioState(k.id);
+            return `<h3 class="section">Studio: verifiche per materia</h3>
+              <div class="table-wrap"><table><thead><tr><th>Unità</th><th>Verifiche</th><th>Voto migliore</th><th>Ultimo voto</th></tr></thead><tbody>
+              ${us.map((x) => {
+                const r = st[x.id];
+                return `<tr><td>${x.icon} ${esc(x.titolo)}</td><td>${r ? r.n : 0}</td><td>${r ? r.best + '/10' : '–'}</td><td>${r ? r.last + '/10' : '–'}</td></tr>`;
+              }).join('')}</tbody></table></div>
+              <p class="note">Le unità seguono il registro: ${us.map((x) => esc(x.dal)).join(' · ')}.</p>`;
+          })()}
           <button class="link danger" data-reset="${k.id}">Azzera i progressi (${esc(k.name)})</button>
         </section>`;
       }).join('')}`;
@@ -405,6 +554,7 @@
   // Aggancio per i collaudi automatici
   window.__app = {
     KIDS, CATS, DB: () => DB, S: () => S, home, kidHome, parents, startSession, pickMix,
+    studioHome, units: () => ST.units(S ? kidById(S.kid).grade : 'prima'), ST,
     fx: (kind, opts) => window.FX && FX.fire(kind, opts),
     fxState: () => window.FX && FX.state(),
     fxEnabled: (v) => window.FX && FX.setEnabled(v),

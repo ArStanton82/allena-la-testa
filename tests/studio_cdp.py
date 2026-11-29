@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""Collaudo della sezione Studio: ripasso, verifica, voto, report genitori, layout mobile.
+Uso: /usr/local/lib/hermes-agent/venv/bin/python tests/studio_cdp.py"""
+import asyncio, base64, json, pathlib, subprocess, sys, tempfile, time, urllib.request
+import websockets
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+CHROME = str(next(pathlib.Path('/root/.hermes/tools').glob('chromium-*/chrome-linux64/chrome')))
+URL = (ROOT / 'index.html').as_uri()
+OUT = ROOT / 'tests' / 'out'; OUT.mkdir(exist_ok=True)
+
+class CDP:
+    def __init__(s, ws): s.ws, s.i, s.events = ws, 0, []
+    async def send(s, m, p=None):
+        s.i += 1; i = s.i
+        await s.ws.send(json.dumps({'id': i, 'method': m, 'params': p or {}}))
+        while True:
+            msg = json.loads(await asyncio.wait_for(s.ws.recv(), 60))
+            if msg.get('id') == i:
+                if 'error' in msg: raise RuntimeError(f"{m}: {msg['error']}")
+                return msg.get('result', {})
+            s.events.append(msg)
+    async def ev(s, expr):
+        r = await s.send('Runtime.evaluate', {'expression': expr, 'awaitPromise': True, 'returnByValue': True, 'userGesture': True})
+        if r.get('exceptionDetails'): raise RuntimeError(json.dumps(r['exceptionDetails'])[:900])
+        v = r['result'].get('value'); return json.loads(v) if isinstance(v, str) and v[:1] in '{[' else v
+    async def shot(s, name):
+        r = await s.send('Page.captureScreenshot', {'format': 'png', 'captureBeyondViewport': True})
+        (OUT / name).write_bytes(base64.b64decode(r['data'])); return str(OUT / name)
+
+checks = []
+def ok(n, c, x=None):
+    checks.append((n, bool(c), x)); print(('PASS ' if c else 'FAIL ') + n + (f'  [{x}]' if x else ''))
+
+LAYOUT = r"""(() => {
+  const vw = window.innerWidth, sw = document.documentElement.scrollWidth;
+  return JSON.stringify({vw, sw});
+})()"""
+
+async def rispondi(c, giusto):
+    """Risponde all'esercizio corrente, giusto o sbagliato che sia."""
+    if giusto:
+        await c.ev("__app.correct(); 1")
+    else:
+        await c.ev("""(() => {
+          const S = __app.S(), ex = S.ex;
+          if (ex.type === 'choice') document.querySelectorAll('.opt')[(ex.answer + 1) % ex.options.length].click();
+          else if (ex.type === 'number') { document.querySelector('#num').value = ex.answer + 1; document.querySelector('.num-form .ok').click(); }
+          return 1;
+        })()""")
+
+async def main():
+    udd = tempfile.mkdtemp(prefix='studio-', dir='/root/.hermes/cache/scratch')
+    p = subprocess.Popen([CHROME, '--headless=new', '--no-sandbox', '--disable-gpu', '--hide-scrollbars',
+                          '--remote-debugging-port=0', f'--user-data-dir={udd}', URL], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        f = pathlib.Path(udd) / 'DevToolsActivePort'
+        for _ in range(80):
+            if f.exists() and f.read_text().strip(): break
+            time.sleep(.25)
+        port = int(f.read_text().split()[0])
+        ws = []
+        for _ in range(40):
+            pages = json.load(urllib.request.urlopen(f'http://127.0.0.1:{port}/json/list'))
+            ws = [t['webSocketDebuggerUrl'] for t in pages if t.get('type') == 'page' and 'index.html' in t.get('url', '')]
+            if ws: break
+            time.sleep(.25)
+        async with websockets.connect(ws[0], max_size=50_000_000) as w:
+            c = CDP(w)
+            for d in ('Runtime.enable', 'Page.enable', 'Log.enable'): await c.send(d)
+            await c.send('Emulation.setDeviceMetricsOverride', {'width': 390, 'height': 844, 'deviceScaleFactor': 2, 'mobile': True})
+            await c.ev("localStorage.clear(); location.reload(); 1"); await asyncio.sleep(1)
+
+            # Il pulsante Studio compare solo dove ci sono unità.
+            await c.ev("__app.kidHome('quarta'); 1")
+            ok('quarta: pulsante Studio presente', await c.ev("!!document.querySelector('#studio')"))
+            await c.ev("__app.kidHome('terza'); 1")
+            ok('terza: nessun pulsante Studio (nessuna unità)', await c.ev("!document.querySelector('#studio')"))
+
+            await c.ev("__app.kidHome('quarta'); document.querySelector('#studio').click(); 1")
+            ok('elenco unità', await c.ev("document.querySelectorAll('.unit-card').length") == 5)
+            ok('ogni unità dichiara la data del registro', await c.ev("[...document.querySelectorAll('.unit-meta')].every(e => /registro/.test(e.textContent))"))
+            L = await c.ev(LAYOUT); ok('unità: nessun traboccamento a 390px', L['sw'] <= L['vw'], L)
+            await c.shot('20-studio-unita.png')
+
+            # Ripasso: aiutino disponibile e funzionante.
+            await c.ev("document.querySelectorAll('.unit-card')[0].click(); 1")
+            ok('unità: due modi (ripassa e verifica)', await c.ev("!!document.querySelector('#rip') && !!document.querySelector('#ver')"))
+            await c.ev("document.querySelector('#rip').click(); 1")
+            ok('ripasso: etichetta nell’intestazione', await c.ev("/ripasso/.test(document.querySelector('.lvl').textContent)"))
+            ok('ripasso: pulsante aiutino presente', await c.ev("!!document.querySelector('.hint-btn')"))
+            await c.ev("document.querySelector('.hint-btn').click(); 1")
+            ok('ripasso: l’aiutino compare', await c.ev("document.querySelectorAll('.hint').length") >= 1)
+            ok('ripasso: nessun voto a metà', await c.ev("!document.querySelector('.grade')"))
+            await c.shot('21-studio-ripasso.png')
+
+            # Verifica: 8 esercizi, 6 giusti e 2 sbagliati, un solo tentativo.
+            await c.ev("__app.studioHome('quarta'); 1")
+            await c.ev("document.querySelectorAll('.unit-card')[1].click(); document.querySelector('#ver').click(); 1")
+            ok('verifica: nessun pulsante aiutino', await c.ev("!document.querySelector('.hint-btn')"))
+            ok('verifica: etichetta “verifica”', await c.ev("/verifica/.test(document.querySelector('.lvl').textContent)"))
+            ok('verifica: 8 esercizi in elenco', await c.ev("__app.S().list.length") == 8)
+            ok('verifica: esercizi tutti diversi', await c.ev("JSON.stringify(__app.S().list.map(x => x.id)).match(/([a-z]+-v\\d+)/g).length === 8"))
+            await c.shot('22-studio-verifica.png')
+            for k in range(8):
+                await rispondi(c, k < 6)
+                await asyncio.sleep(1.0 if k < 6 else 3.0)
+            ok('verifica: schermata di voto', await c.ev("!!document.querySelector('.grade')"))
+            voto = await c.ev("Number(document.querySelector('.grade b').textContent)")
+            ok('verifica: voto coerente con 6 giusti su 8', 7 <= voto <= 8, voto)
+            ok('verifica: elenco “da ripassare”', await c.ev("document.querySelectorAll('.res li').length") == 2)
+            ok('verifica: voto salvato nel dispositivo', await c.ev("__app.DB().kids['quarta'].studio['b-possessivi'].last") == voto)
+            L = await c.ev(LAYOUT); ok('voto: nessun traboccamento a 390px', L['sw'] <= L['vw'], L)
+            await c.shot('23-studio-voto.png')
+
+            ok('voto: “riprova” presente', await c.ev("!!document.querySelector('#again')"))
+            ok('voto: “prima ripasso” presente', await c.ev("!!document.querySelector('#rip')"))
+
+            # Report per i genitori con la tabella delle verifiche.
+            await c.ev("__app.parents(); 1")
+            ok('genitori: sezione Studio', await c.ev("/Studio: verifiche/.test(document.body.innerText)"))
+            ok('genitori: voto visibile', await c.ev("/\\/10/.test(document.body.innerText)"))
+            ok('genitori: registro citato', await c.ev("/Le unità seguono il registro/.test(document.body.innerText)"))
+            await c.shot('24-studio-genitori.png')
+
+            # Azzeramento: anche i voti spariscono.
+            await c.ev("__app.kidHome('quarta'); __app.DB().kids['quarta'].studio = {}; __app.studioHome('quarta'); 1")
+            ok('senza voti l’unità invita a provare', await c.ev("/ancora da provare/.test(document.body.innerText)"))
+
+            errs = [e for e in c.events if e.get('method') == 'Runtime.exceptionThrown'
+                    or (e.get('method') == 'Runtime.consoleAPICalled' and e['params']['type'] in ('error', 'warning'))
+                    or (e.get('method') == 'Log.entryAdded' and e['params']['entry']['level'] == 'error')]
+            ok('nessun errore in console', not errs, json.dumps(errs)[:600])
+    finally:
+        p.kill()
+    bad = [n for n, c, _ in checks if not c]
+    print(f"\n{len(checks) - len(bad)}/{len(checks)} verifiche passate")
+    sys.exit(1 if bad else 0)
+
+asyncio.run(main())

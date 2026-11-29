@@ -147,7 +147,8 @@ async def main():
             await c.ev("__app.parents(); 1")
             L = await c.ev(LAYOUT); ok('genitori: nessun traboccamento a 390px', L['sw'] <= L['vw'], L)
             rows_expected = sum([int(await c.ev(f"__app.CATS.{g}.length")) for _, g in KIDS])
-            ok('genitori: righe per tutte le classi', await c.ev("document.querySelectorAll('.parent table tbody tr').length") == rows_expected, rows_expected)
+            ok('genitori: righe per tutte le classi', await c.ev("document.querySelectorAll('.parent > .table-wrap:first-of-type tbody tr').length") == rows_expected, rows_expected)
+            ok('genitori: tabella delle verifiche separata', await c.ev("document.querySelectorAll('.parent table').length") > 5)
             ok('genitori: 5 sezioni', await c.ev("document.querySelectorAll('section.parent').length") == 5)
             await c.shot('06-genitori.png')
             # ---------- effetti di feedback ----------

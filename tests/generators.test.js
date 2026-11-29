@@ -1,9 +1,9 @@
 // Verifica i generatori in Node: migliaia di esercizi per gioco e livello, invarianti rigorose.
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const ctx = { console, Math }; vm.createContext(ctx);
-vm.runInContext(['util.js', 'data.js', 'data-classi.js', 'gen-prima.js', 'gen-quarta.js', 'gen-classi.js']
+vm.runInContext(['util.js', 'data.js', 'data-classi.js', 'gen-prima.js', 'gen-quarta.js', 'gen-classi.js', 'studio.js']
   .map((f) => fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8')).join('\n')
-  + '\nObject.assign(this,{R,GP,GQ,G2,G3,G5,GC,pickItem,DEDUZIONE,VEROFALSO,ANALOGIE,DEDUZIONE_3,VEROFALSO_3,ANALOGIE_3,DEDUZIONE_5,VEROFALSO_5,ANALOGIE_5,SI_NO_NSP});', ctx);
+  + '\nObject.assign(this,{R,GP,GQ,G2,G3,G5,GC,pickItem,ST,DEDUZIONE,VEROFALSO,ANALOGIE,DEDUZIONE_3,VEROFALSO_3,ANALOGIE_3,DEDUZIONE_5,VEROFALSO_5,ANALOGIE_5,SI_NO_NSP});', ctx);
 let fails = 0; const fail = (m) => { if (fails++ < 40) console.log('FAIL', m); };
 const N = Number(process.env.N || 2000);
 
@@ -106,8 +106,54 @@ for (const [name, L] of ALL) {
   counts.forEach((n, i) => { if (n < 6) fail(`${name} L${i + 1}: meno di 6 esercizi scritti a mano`); });
 }
 
-for (const [t, a] of Object.entries(globalThis.giv || {})) console.log(`${t}: numeri dati min ${Math.min(...a)} max ${Math.max(...a)}`);
-// esempi leggibili
+// ---- sezione Studio: banche per materia ----
+{
+  const idStudio = [];
+  for (const grade of ['prima', 'quarta']) {
+    const us = ctx.ST.units(grade);
+    if (!us.length) fail(`studio ${grade}: nessuna unità`);
+    for (const u of us) {
+      idStudio.push(u.id);
+      for (const campo of ['materia', 'titolo', 'dal', 'nota']) if (!u[campo]) fail(`studio ${u.id}: manca ${campo}`);
+      if (!u.dal.startsWith('registro')) fail(`studio ${u.id}: origine non dichiarata`);
+      if (u.items.length < ctx.ST.VERIFICA_LEN) fail(`studio ${u.id}: meno di ${ctx.ST.VERIFICA_LEN} esercizi (verifica impossibile)`);
+      for (const it of u.items) {
+        if (!it.prompt || !it.explain) fail(`studio ${u.id}: testo mancante`);
+        if (!Array.isArray(it.hints) || !it.hints.length) fail(`studio ${u.id}: aiutini vuoti`);
+        if (it.hints.includes(it.explain)) fail(`studio ${u.id}: aiutino pari alla spiegazione`);
+        if (it.type === 'choice') {
+          if (new Set(it.options).size !== it.options.length) fail(`studio ${u.id}: opzioni duplicate`);
+          if (!(it.answer >= 0 && it.answer < it.options.length)) fail(`studio ${u.id}: risposta fuori range`);
+          if (it.options.length < 3) fail(`studio ${u.id}: meno di 3 opzioni (troppo facile da indovinare)`);
+          it.options.forEach((o, i) => { if (i === it.answer && /^(nessuno|tutti)$/i.test(o)) fail(`studio ${u.id}: “${o}” è la risposta esatta`); });
+        } else if (it.type === 'number') {
+          if (!Number.isInteger(it.answer)) fail(`studio ${u.id}: risposta non intera`);
+        } else fail(`studio ${u.id}: tipo ${it.type} non gestito`);
+      }
+    }
+    // Il generatore mescola: la risposta mescolata deve puntare al testo giusto.
+    for (const u of us) {
+      const per = new Map(u.items.map((it) => [it.prompt, it]));
+      for (let k = 0; k < 300; k++) {
+        const ex = u.gen();
+        const it = per.get(ex.prompt);
+        if (!it) { fail(`studio ${u.id}: prompt sconosciuto`); continue; }
+        if (ex.type === 'choice') {
+          const h = ex.options.map((o) => o.html);
+          if (new Set(h).size !== h.length) fail(`studio ${u.id}: opzioni duplicate dopo il mescolamento`);
+          if (h[ex.answer] !== it.options[it.answer]) fail(`studio ${u.id}: dopo il mescolamento la risposta non è più quella giusta`);
+        } else if (ex.answer !== it.answer) fail(`studio ${u.id}: risposta numerica alterata`);
+      }
+    }
+  }
+  if (new Set(idStudio).size !== idStudio.length) fail('studio: id unità duplicati');
+  // Etichette materie: niente nomi di minori.
+  for (const grade of ['prima', 'quarta']) for (const u of ctx.ST.units(grade)) {
+    if (/Benedetta|Greta/.test(JSON.stringify(u))) fail(`studio ${u.id}: nome di minore`);
+  }
+}
+
+for (const [t, a] of Object.entries(globalThis.giv || {})) console.log(`${t}: numeri dati min ${Math.min(...a)} max ${Math.max(...a)}`);// esempi leggibili
 for (const lv of [1, 2, 3, 4]) {
   const e = ctx.G5.successioni(lv); console.log(`succ5 L${lv}:`, e.body.replace(/<[^>]+>/g, ''), '→', e.answer);
   const b = ctx.G2.salti(lv); console.log(`salti2 L${lv}:`, b.body.replace(/<[^>]+>/g, ''), '→', b.options[b.answer].html);
