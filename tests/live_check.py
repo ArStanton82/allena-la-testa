@@ -93,8 +93,9 @@ async def main():
             ok('3 pallini della streak', await ev("document.querySelectorAll('.streak i').length") == 3)
             # Sezione Studio servita dalla pagina pubblicata.
             await ev("__app.kidHome('quarta'); document.querySelector('#studio').click(); 1")
-            ok('studio: unità pubblicate', await ev("document.querySelectorAll('.unit-card[data-unit]').length") == 12)
-            ok('studio: compiti di capitolo', await ev("document.querySelectorAll('.unit-card.cap').length") == 6)
+            n_un = await ev("document.querySelectorAll('.unit-card[data-unit]').length")
+            ok('studio: unità pubblicate', n_un == await ev("ST.units('quarta').length") and n_un >= 12, n_un)
+            ok('studio: compiti di capitolo', await ev("document.querySelectorAll('.unit-card.cap').length") == await ev("ST.materie('quarta').length"))
             ok('studio: pagine del libro', await ev("[...document.querySelectorAll('.unit-meta')].some(e => /libro p\\./.test(e.textContent))"))
             await ev("document.querySelectorAll('.unit-card[data-unit]')[0].click(); document.querySelector('#ver').click(); 1")
             ok('studio: verifica da 8 esercizi', await ev("__app.S().list.length") == 8)
