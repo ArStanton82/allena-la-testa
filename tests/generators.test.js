@@ -16,6 +16,7 @@ const check = (name, gen) => {
     if (/undefined|NaN/.test(JSON.stringify(ex))) fail(`${tag} undefined/NaN: ${JSON.stringify(ex).slice(0, 200)}`);
     if (ex.type === 'choice') {
       const h = ex.options.map((o) => o.html);
+      if (h.some((x) => typeof x !== 'string')) fail(`${tag} opzione non testuale (object Object): ${JSON.stringify(h).slice(0, 120)}`);
       if (new Set(h).size !== h.length) fail(`${tag} opzioni duplicate ${h}`);
       if (!(ex.answer >= 0 && ex.answer < h.length)) fail(`${tag} risposta fuori range`);
       if (h.length < 2) fail(`${tag} meno di 2 opzioni`);
@@ -140,6 +141,7 @@ for (const [name, L] of ALL) {
         if (!it) { fail(`studio ${u.id}: prompt sconosciuto`); continue; }
         if (ex.type === 'choice') {
           const h = ex.options.map((o) => o.html);
+      if (h.some((x) => typeof x !== 'string')) fail(`${tag} opzione non testuale (object Object): ${JSON.stringify(h).slice(0, 120)}`);
           if (new Set(h).size !== h.length) fail(`studio ${u.id}: opzioni duplicate dopo il mescolamento`);
           if (h[ex.answer] !== it.options[it.answer]) fail(`studio ${u.id}: dopo il mescolamento la risposta non è più quella giusta`);
         } else if (ex.answer !== it.answer) fail(`studio ${u.id}: risposta numerica alterata`);
