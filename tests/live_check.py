@@ -70,7 +70,7 @@ async def main():
             await ev("__app.kidHome('terza'); 1")
             ok('terza: nessuna lettura ad alta voce', await ev("!document.querySelector('#autoread')"))
             # Quinta: il livello 4 apre il sudoku 9x9 come la quarta.
-            await ev("__app.kidHome('quinta'); __app.DB().kids['quinta'].cats['sudoku'].level = 4;"
+            await ev("__app.gamesHome('quinta'); __app.DB().kids['quinta'].cats['sudoku'].level = 4;"
                      "__app.startSession('quinta', Array(2).fill('sudoku')); 1")
             ok('quinta: livello 4 attivo', await ev("__app.S().level") == 4)
             ok('quinta: sudoku 9x9', await ev("__app.S().ex.N === 9 && __app.S().ex.puzzle.filter(Boolean).length <= 30"))
@@ -92,6 +92,12 @@ async def main():
             ok('coriandoli sul perfetto (seconda)', st['kind'] == 'perfect' and st['confetti'] and st['particles'] > 0, st)
             ok('3 pallini della streak', await ev("document.querySelectorAll('.streak i').length") == 3)
             # Sezione Studio servita dalla pagina pubblicata.
+            await ev("__app.kidHome('quarta'); 1")
+            ok('quarta: tre strade (misto, studio, scegli un gioco)', await ev(
+                "['mix','studio','games'].every(i => document.querySelector('#' + i)) && document.querySelectorAll('.mode-card').length === 3"))
+            await ev("document.querySelector('#games').click(); 1")
+            ok('quarta: elenco dei giochi', await ev("document.querySelectorAll('.cat-card').length") == await ev("__app.CATS.quarta.length"))
+            ok('font della pagina servito', await ev("document.fonts.check('600 20px Fredoka')"))
             await ev("__app.kidHome('quarta'); document.querySelector('#studio').click(); 1")
             n_un = await ev("document.querySelectorAll('.unit-card[data-unit]').length")
             ok('studio: unità pubblicate', n_un == await ev("ST.units('quarta').length") and n_un >= 12, n_un)

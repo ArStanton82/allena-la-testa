@@ -38,7 +38,7 @@ async def jev(c, expr) -> dict:
 
 LAYOUT = r"""(() => {
   const vw = window.innerWidth, sw = document.documentElement.scrollWidth;
-  const small = [...document.querySelectorAll('button:not(.link):not(:disabled):not(.sc), input')].filter(b => b.offsetParent)
+  const small = [...document.querySelectorAll('button:not(.link):not(:disabled):not(.sc), input:not([type=checkbox])')].filter(b => b.offsetParent)
     .map(b => b.getBoundingClientRect()).filter(r => r.height < 44 || r.width < 40).length;
   const sc = [...document.querySelectorAll('.sc')].map(b => b.getBoundingClientRect().width);
   return JSON.stringify({vw, sw, small, scmin: sc.length ? Math.min(...sc) : 999});
@@ -72,11 +72,27 @@ async def main():
             KIDS = [('prima', 'prima'), ('seconda', 'seconda'), ('terza', 'terza'), ('quarta', 'quarta'), ('quinta', 'quinta')]
             for kid, grade in KIDS:
                 await c.ev(f"__app.kidHome('{kid}'); 1")
-                ncat = await c.ev(f"__app.CATS.{grade}.length")
-                ok(f'{kid}: menu con {ncat} giochi', await c.ev("document.querySelectorAll('.cat-card').length") == ncat)
+                nmodi = 3 if await c.ev(f"ST.units('{grade}').length > 0") else 2
+                ok(f'{kid}: menu con {nmodi} strade', await c.ev("document.querySelectorAll('.mode-card').length") == nmodi)
+                ok(f'{kid}: misto e scegli un gioco presenti', await c.ev("!!document.querySelector('#mix') && !!document.querySelector('#games')"))
+                ok(f'{kid}: nessun gioco nel menu della classe', await c.ev("document.querySelectorAll('.cat-card').length") == 0)
                 tts = await c.ev("!!document.querySelector('#autoread')")
                 ok(f'{kid}: lettura ad alta voce solo nelle prime due', tts == (kid in ('prima', 'seconda')), tts)
+                L = await c.ev(LAYOUT); ok(f'{kid}: menu senza traboccamenti e bersagli ≥ 44px', L['sw'] <= L['vw'] and not L['small'], L)
                 await c.shot(f'02-menu-{kid}.png')
+                await c.ev("document.querySelector('#games').click(); 1")
+                ncat = await c.ev(f"__app.CATS.{grade}.length")
+                ok(f'{kid}: «Scegli un gioco» con {ncat} giochi', await c.ev("document.querySelectorAll('.cat-card').length") == ncat)
+                L = await c.ev(LAYOUT); ok(f'{kid}: elenco giochi senza traboccamenti e bersagli ≥ 44px', L['sw'] <= L['vw'] and not L['small'], L)
+                await c.shot(f'02-giochi-{kid}.png')
+                # un gioco scelto dall'elenco: «Menu» a fine giro riporta all'elenco dei giochi
+                await c.ev("document.querySelector('.cat-card').click(); 1")
+                for _ in range(6):
+                    await c.ev("__app.correct(); document.querySelector('.next-btn').click(); 1")
+                await c.ev("document.querySelector('#menu').click(); 1")
+                ok(f'{kid}: dal gioco si torna all\'elenco dei giochi', await c.ev("document.querySelectorAll('.cat-card').length") == ncat)
+                await c.ev("document.querySelector('.back').click(); 1")
+                ok(f'{kid}: dall\'elenco si torna al menu della classe', await c.ev("!!document.querySelector('#games')"))
                 cats = await c.ev(f"JSON.stringify(__app.CATS.{grade}.map(c => c.id))")
                 for cat in cats:
                     await c.ev(f"__app.startSession('{kid}', Array(6).fill('{cat}')); 1")

@@ -126,10 +126,10 @@
   function home() {
     S = null; setTheme(''); setGrade(''); syncFx(null); stopVoce();
     app.innerHTML = `
-      <header class="top"><h1>🧠 Allena la testa</h1><p>Scegli la classe</p></header>
+      <header class="top"><span class="logo" aria-hidden="true">🧠</span><h1>Allena la testa</h1><p>Ciao! In che classe sei?</p></header>
       <div class="kids">
         ${KIDS.map((k) => `<button class="kid-card" data-kid="${k.id}" data-theme="${k.theme}">
-          <span class="kid-emoji">${k.emoji}</span><span class="kid-name">${esc(k.name)}</span><span class="kid-class">${k.classe}</span></button>`).join('')}
+          <span class="kid-emoji">${k.emoji}</span><span class="kid-text"><span class="kid-name">${esc(k.name)}</span><span class="kid-class">${k.classe}</span></span><span class="kid-go" aria-hidden="true">➜</span></button>`).join('')}
       </div>
       <footer class="foot"><button class="link" id="parents">👪 Per i genitori</button></footer>`;
     app.querySelectorAll('.kid-card').forEach((b) => (b.onclick = () => kidHome(b.dataset.kid)));
@@ -138,34 +138,61 @@
 
   function levelDots(l) { return [1, 2, 3, 4].map((i) => (i <= l ? '★' : '☆')).join(''); }
 
+  // Menu della classe: tre strade grandi (misto, studio, scegli un gioco) e le impostazioni sotto.
+  // Studio compare solo nelle classi che hanno unità dal registro.
   function kidHome(id) {
     const kid = kidById(id), ks = kidState(id);
     S = null; setTheme(kid.theme); setGrade(kid.grade); syncFx(id); stopVoce();
     const cats = CATS[kid.grade];
+    const hasStudio = ST.units(kid.grade).length > 0;
+    const nDue = hasStudio ? ST.due(studioState(id)).length : 0;
     app.innerHTML = `
       <div class="bar"><button class="back" aria-label="Indietro">←</button><h2>${kid.emoji} ${esc(kid.name)}</h2></div>
-      <button class="big-start" id="mix">▶ Allenamento misto <small>${MIX_LEN} esercizi</small></button>
-      ${ST.units(kid.grade).length ? `<button class="big-start studio" id="studio">📚 Studio <small>le materie di classe, con voto finale</small></button>` : ''}
-      ${ttsOn(kid) ? `<label class="toggle"><input type="checkbox" id="autoread" ${ks.autoRead ? 'checked' : ''}> 🔊 Leggi le domande ad alta voce</label>` : ''}
-      <label class="toggle"><input type="checkbox" id="fxon" ${ks.fx !== false ? 'checked' : ''}> ✨ Effetti e coriandoli</label>
-      <h3 class="section">Oppure scegli un gioco</h3>
-      <div class="cats">
-        ${cats.map((c) => {
-          const cs = catState(id, c.id);
-          return `<button class="cat-card" data-cat="${c.id}"><span class="cat-icon">${c.icon}</span>
-            <span class="cat-name">${c.name}</span><span class="cat-level" title="livello ${cs.level}">${levelDots(cs.level)}</span></button>`;
-        }).join('')}
+      <p class="hello">Cosa facciamo oggi?</p>
+      <div class="modes">
+        <button class="mode-card m-mix" id="mix"><span class="mode-ico">🎯</span>
+          <span class="mode-text"><span class="mode-name">Allenamento misto</span><span class="mode-sub">${MIX_LEN} giochi a sorpresa</span></span></button>
+        ${hasStudio ? `<button class="mode-card m-studio" id="studio"><span class="mode-ico">📚</span>
+          <span class="mode-text"><span class="mode-name">Studio</span><span class="mode-sub">le materie di classe, con voto</span>
+          ${nDue ? `<span class="badge due">${nDue} da ripassare oggi</span>` : ''}</span></button>` : ''}
+        <button class="mode-card m-games" id="games"><span class="mode-ico">🎲</span>
+          <span class="mode-text"><span class="mode-name">Scegli un gioco</span><span class="mode-sub">${cats.length} giochi di logica</span></span></button>
+      </div>
+      <div class="settings">
+        ${ttsOn(kid) ? `<label class="toggle"><input type="checkbox" id="autoread" ${ks.autoRead ? 'checked' : ''}> 🔊 Leggi le domande ad alta voce</label>` : ''}
+        <label class="toggle"><input type="checkbox" id="fxon" ${ks.fx !== false ? 'checked' : ''}> ✨ Effetti e coriandoli</label>
       </div>`;
     app.querySelector('.back').onclick = home;
     app.querySelector('#mix').onclick = () => startSession(id, pickMix(id));
+    app.querySelector('#games').onclick = () => gamesHome(id);
     const sb = app.querySelector('#studio');
     if (sb) sb.onclick = () => studioHome(id);
     const ar = app.querySelector('#autoread');
     if (ar) ar.onchange = () => { ks.autoRead = ar.checked; save(); };
     const fxBox = app.querySelector('#fxon');
     if (fxBox) fxBox.onchange = () => { ks.fx = fxBox.checked; syncFx(id); save(); };
+  }
+
+  // Elenco dei giochi della classe, ognuno con il suo livello (stelline).
+  function gamesHome(id) {
+    const kid = kidById(id);
+    S = null; setTheme(kid.theme); setGrade(kid.grade); syncFx(id); stopVoce();
+    const cats = CATS[kid.grade];
+    app.innerHTML = `
+      <div class="bar"><button class="back" aria-label="Indietro">←</button><h2>🎲 Scegli un gioco</h2></div>
+      <div class="cats">
+        ${cats.map((c, i) => {
+          const cs = catState(id, c.id);
+          return `<button class="cat-card" data-cat="${c.id}" style="--tile:var(--tile-${i % 6})"><span class="cat-icon">${c.icon}</span>
+            <span class="cat-name">${c.name}</span><span class="cat-level" title="livello ${cs.level}">${levelDots(cs.level)}</span></button>`;
+        }).join('')}
+      </div>`;
+    app.querySelector('.back').onclick = () => kidHome(id);
     app.querySelectorAll('.cat-card').forEach((b) => (b.onclick = () => startSession(id, Array(CAT_LEN).fill(b.dataset.cat))));
   }
+  // Da dove si torna: una sessione su un solo gioco riporta all'elenco dei giochi.
+  const menuDi = (sess) => (sess.list.length && sess.list.every((c) => c === sess.list[0]) && typeof sess.list[0] === 'string'
+    ? () => gamesHome(sess.kid) : () => kidHome(sess.kid));
 
   // Allenamento misto: più spazio ai giochi dove si sbaglia di più, al massimo 2 per tipo.
   function pickMix(id) {
@@ -387,7 +414,7 @@
       </div>`;
     app.querySelector('.back').onclick = () => {
       if (S.mode === 'studio') return studioHome(S.kid);
-      if (confirm('Vuoi uscire dall’allenamento?')) kidHome(S.kid);
+      if (confirm('Vuoi uscire dall’allenamento?')) menuDi(S)();
     };
     const say = app.querySelector('.say');
     if (say) say.onclick = () => speak(ex.speak || ex.prompt);
@@ -578,7 +605,7 @@
     fx('finish', { grade: kid.grade, stars, origin: app.querySelector('.stars') });
     const list = S.list.every((c) => c === S.list[0]) ? S.list : null;
     app.querySelector('#again').onclick = () => startSession(kid.id, list || pickMix(kid.id));
-    app.querySelector('#menu').onclick = () => kidHome(kid.id);
+    app.querySelector('#menu').onclick = menuDi(S);
     if (ttsOn(kid) && kidState(kid.id).autoRead) speak(stars === 3 ? 'Fantastico!' : 'Bel lavoro!');
   }
 
@@ -680,7 +707,7 @@
 
   // Aggancio per i collaudi automatici
   window.__app = {
-    KIDS, CATS, DB: () => DB, S: () => S, home, kidHome, parents, startSession, pickMix,
+    KIDS, CATS, DB: () => DB, S: () => S, home, kidHome, gamesHome, parents, startSession, pickMix,
     studioHome, units: () => ST.units(S ? kidById(S.kid).grade : 'prima'), ST,
     fx: (kind, opts) => window.FX && FX.fire(kind, opts),
     fxState: () => window.FX && FX.state(),

@@ -67,6 +67,7 @@ negli id o nella storia git.
 
 - Ogni gioco ha **4 livelli** (dal più semplice all'esperto): si sale dopo 3 esercizi giusti di fila al primo colpo, si scende dopo un esercizio non risolto.
 - Gli **aiutini** arrivano uno alla volta (anche da soli dopo un errore); la soluzione compare solo alla fine, con il ragionamento spiegato. L'opzione sbagliata si ritira, senza rossi né rimproveri.
+- Dopo la classe il **menu ha tre strade grandi**: «Allenamento misto», «Studio» (solo nelle classi con unità dal registro) e «Scegli un gioco», che apre l'elenco dei giochi con il livello di ciascuno. Grafica con caratteri arrotondati (Fredoka e Nunito, OFL, in `fonts/`, nessuna richiesta esterna).
 - L'**allenamento misto** (8 esercizi) dà più spazio ai giochi dove si sbaglia di più.
 - La pagina **Per i genitori** mostra per ogni gioco livello, esercizi fatti, percentuale di perfetti e non risolti, e cosa rinforzare.
 - Il **feedback visivo** distingue tre esiti: coriandoli per la risposta giusta al primo colpo, un bagliore sobrio quando c'è stato un aiutino, e una pausa con indizio nuovo quando si sbaglia. Prime due classi = effetti vivaci; dalla terza in su = registro sobrio. Si spegne dal menu della classe e rispetta `prefers-reduced-motion`.
