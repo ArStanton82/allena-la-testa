@@ -243,6 +243,23 @@ for (const [name, L] of ALL) {
     console.log('voci registrate:', Object.keys(mappa).length);
   }
 
+  // Immagini delle scelte: ogni src citato deve esistere e non essere vuoto.
+  for (const grade of ['prima', 'quarta']) for (const u of ctx.ST.units(grade)) for (const it of u.items) {
+    if (it.type !== 'choice') continue;
+    for (const o of it.options) for (const src of String(o && o.html !== undefined ? o.html : o).matchAll(/src="([^"]+)"/g)) {
+      const p = path.join(__dirname, '..', src[1]);
+      if (!fs.existsSync(p)) fail(`studio ${u.id}: immagine mancante ${src[1]}`);
+      else if (fs.statSync(p).size < 200) fail(`studio ${u.id}: immagine vuota ${src[1]}`);
+    }
+  }
+  // Le materie per immagini devono avere almeno una scelta illustrata.
+  for (const grade of ['prima', 'quarta']) for (const u of ctx.ST.units(grade)) {
+    if (!['art', 'tec'].includes(u.mid)) continue;
+    const testoOpt = (it) => String(it.options[0] && it.options[0].html !== undefined ? it.options[0].html : it.options[0]);
+    if (!u.items.some((it) => it.type === 'choice' && /<img /.test(testoOpt(it)))) {
+      fail(`studio ${u.id}: unità di ${u.mid} senza alcuna scelta illustrata`);
+    }
+  }
   // Etichette materie: niente nomi di minori.
   for (const grade of ['prima', 'quarta']) for (const u of ctx.ST.units(grade)) {
     if (/Benedetta|Greta/.test(JSON.stringify(u))) fail(`studio ${u.id}: nome di minore`);

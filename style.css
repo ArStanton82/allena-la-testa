@@ -115,6 +115,10 @@ body[data-grade="prima"] .feedback { letter-spacing: .01em; }
 }
 .opts.big .opt { font-size: 2.4rem; min-height: 84px; }
 .opt:active:not(:disabled) { transform: scale(.97); }
+/* Le scelte di arte sono disegni: l'immagine riempie il pulsante, il testo resta l'etichetta. */
+.opt img { display: block; width: 100%; height: 92px; object-fit: contain; margin: 0 auto 6px;
+  border-radius: 8px; background: #fff; }
+.opts.two .opt img { height: 124px; }
 .opt.right, .rc.right { background: var(--ok-soft); border-color: var(--ok); }
 /* L'opzione sbagliata si ritira, non diventa un rimprovero rosso. */
 .opt.wrong { background: var(--line); border-color: transparent; opacity: .55; }
