@@ -37,6 +37,20 @@ LAYOUT = r"""(() => {
   return JSON.stringify({vw, sw});
 })()"""
 
+async def sbaglia(c):
+    """Clicca un'opzione sbagliata ancora attiva, o scrive un numero sbagliato."""
+    await c.ev("""(() => {
+      const S = __app.S(), ex = S.ex;
+      if (ex.type === 'choice') {
+        const b = [...document.querySelectorAll('.opt')].find(o => !o.disabled && Number(o.dataset.i) !== ex.answer);
+        if (b) b.click();
+      } else if (ex.type === 'number') {
+        document.querySelector('#num').value = ex.answer + 1;
+        document.querySelector('.num-form .ok').click();
+      }
+      return 1;
+    })()""")
+
 async def rispondi(c, giusto):
     """Risponde all'esercizio corrente, giusto o sbagliato che sia."""
     if giusto:
@@ -99,6 +113,18 @@ async def main():
             ok('ripasso: l’aiutino compare', await c.ev("document.querySelectorAll('.hint').length") >= 1)
             ok('ripasso: nessun voto a metà', await c.ev("!document.querySelector('.grade')"))
             await c.shot('21-studio-ripasso.png')
+
+            # Regressione: un ripasso concluso con le rivelazioni deve arrivare alla fine.
+            await c.ev("__app.studioHome('quarta'); document.querySelectorAll('.unit-card[data-unit]')[0].click(); document.querySelector('#rip').click(); 1")
+            ok('ripasso: sei esercizi tutti diversi', await c.ev("new Set(__app.S().list.map(x => x.item.id)).size") == 6)
+            for k in range(6):
+                for _ in range(3):
+                    await sbaglia(c)
+                    await asyncio.sleep(.12)
+                await c.ev("document.querySelector('.next-btn').click(); 1"); await asyncio.sleep(.25)
+            ok('ripasso con rivelazioni: la schermata finale arriva', await c.ev("/Ripasso fatto/.test(document.body.innerText)"))
+            ok('ripasso con rivelazioni: elenco completo', await c.ev("document.querySelectorAll('.res li').length") == 6)
+            await c.shot('21b-studio-ripasso-fine.png')
 
             # Verifica: 8 esercizi, 6 giusti e 2 sbagliati, un solo tentativo.
             await c.ev("__app.studioHome('quarta'); 1")

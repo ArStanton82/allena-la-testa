@@ -193,6 +193,20 @@ for (const [name, L] of ALL) {
     s3.u1.later.i1.d = '2999-01-01';
     if (ctx.ST.due(s3).length) fail('ripasso: un esercizio futuro viene ripresentato troppo presto');
   }
+  // Estrazione: mai due volte lo stesso esercizio nella stessa sessione; il giro si rinnova.
+  for (const grade of ['prima', 'quarta']) for (const u of ctx.ST.units(grade)) {
+    for (let k = 0; k < 20; k++) {
+      const v = [];
+      const a = ctx.ST.verificaList(u, v).map((x) => x.item.id);
+      const b = ctx.ST.verificaList(u, v).map((x) => x.item.id);
+      if (new Set(a).size !== a.length || new Set(b).size !== b.length) fail(`estrazione ${u.id}: esercizi ripetuti nella sessione`);
+      if (a.join() === b.join()) fail(`estrazione ${u.id}: seconda sessione uguale alla prima`);
+      const r = ctx.ST.ripassaList(u, 6, v).map((x) => x.item.id);
+      if (new Set(r).size !== r.length) fail(`ripasso ${u.id}: esercizi ripetuti`);
+      if (r.length !== Math.min(6, u.items.length)) fail(`ripasso ${u.id}: ${r.length} esercizi invece di 6`);
+    }
+  }
+
   // Ingresso per la ripresa: gli id del catalogo si risolvono.
   for (const grade of ['prima', 'quarta']) for (const u of ctx.ST.units(grade)) {
     if (!ctx.ST.itemById(u, u.items[0].id)) fail(`studio ${u.id}: itemById non trova il primo esercizio`);

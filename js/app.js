@@ -194,6 +194,13 @@
     app.querySelectorAll('.unit-card[data-unit]').forEach((b) => (b.onclick = () => unitScreen(id, b.dataset.unit)));
   }
 
+  // Memoria del giro di esercizi di quell'unità: serve a non ripetere gli stessi.
+  function vistiDi(id, u) {
+    const st = studioState(id);
+    const rec = (st[u.id] = st[u.id] || { n: 0, best: 0, last: 0 });
+    return (rec.visti = rec.visti || []);
+  }
+
   // Esercizi scaduti, presi per id: si ripassano uno via l'altro.
   function dueList(id) {
     const list = ST.due(studioState(id)).map(({ unitId, itemId }) => {
@@ -230,8 +237,8 @@
         </div>
       </div>`;
     app.querySelector('.back').onclick = () => studioHome(id);
-    app.querySelector('#rip').onclick = () => startSession(id, ST.ripassaList(u), { mode: 'studio' });
-    app.querySelector('#ver').onclick = () => startSession(id, ST.verificaList(u), { mode: 'studio', noHints: true });
+    app.querySelector('#rip').onclick = () => startSession(id, ST.ripassaList(u, 6, vistiDi(id, u)), { mode: 'studio' });
+    app.querySelector('#ver').onclick = () => startSession(id, ST.verificaList(u, vistiDi(id, u)), { mode: 'studio', noHints: true });
     if (haCapitolo) app.querySelector('#cap').onclick = () => startSession(id, ST.capitoloList(kid.grade, u.mid), { mode: 'studio', noHints: true, cap: u.mid });
     if (st.open) app.querySelector('#reso').onclick = () => resume(id, u);
   }
@@ -494,6 +501,7 @@
   // Livello adattivo: 3 perfetti di fila → si sale (fino al 4); un esercizio non risolto → si scende.
   function finish(result) {
     S.done = true;
+    const ex = S.ex;
     const studio = S.mode === 'studio';
     const cs = catState(S.kid, S.cat.id);
     let change = '';
@@ -511,7 +519,7 @@
     ks.history.push({ t: Date.now(), cat: S.cat.id, level: S.level, result });
     if (ks.history.length > 500) ks.history.splice(0, ks.history.length - 500);
     save();
-    S.results.push({ cat: S.cat, result });
+    S.results.push({ cat: S.cat, result, ex });
     if (change === 'up') app.querySelector('.feedback').insertAdjacentHTML('beforeend', '<div class="lvlup">⬆️ Livello nuovo sbloccato!</div>');
     // La discesa di livello non si annuncia come retrocessione: solo un invito neutro.
     if (change === 'down') app.querySelector('.feedback').insertAdjacentHTML('beforeend', '<div class="lvlmsg">Ripassiamo questo gioco 🔁</div>');
@@ -556,9 +564,9 @@
     const verif = !S.hints;
     const tot = S.results.length;
     const okr = S.results.filter((r) => r.result === 'perfect').length;
-    const sbagliati = S.results.filter((r) => r.result !== 'perfect');
+    const sbagliati = S.results.filter((r) => r.result !== 'perfect' && r.ex);
     let v = null, band = '';
-    if (verif && unit) {
+    if (verif && unit && tot) {
       v = ST.voto(okr, tot);
       const st = studioState(S.kid);
       const rec = (st[unit.id] = st[unit.id] || { n: 0, best: 0, last: 0 });
@@ -570,7 +578,7 @@
     }
     app.innerHTML = `
       <div class="card end">
-        ${v === null ? `<div class="stars">${'⭐'.repeat(Math.max(1, Math.round((okr / tot) * 3)))}</div><h2>Ripasso fatto</h2>`
+        ${v === null ? `<div class="stars">${'⭐'.repeat(Math.max(1, Math.round((okr / Math.max(1, tot)) * 3)))}</div><h2>Ripasso fatto</h2>`
           : `<div class="grade ${v >= 7 ? 'good' : v >= 6 ? 'mid' : 'weak'}"><b>${v}</b><small>/10</small></div><h2>${esc(band)}</h2>`}
         <p class="summary">${unit ? esc(unit.icon + ' ' + unit.titolo) : ''} · ${okr} giusti su ${tot}</p>
         ${sbagliati.length ? `<h3 class="section">Da ripassare</h3>
@@ -584,11 +592,11 @@
     if (ttsOn(kid) && kidState(kid.id).autoRead) speak(band);
     if (unit) {
       app.querySelector('#again').onclick = () => (verif
-        ? startSession(kid.id, ST.verificaList(unit), { mode: 'studio', noHints: true })
-        : startSession(kid.id, ST.ripassaList(unit), { mode: 'studio' }));
+        ? startSession(kid.id, ST.verificaList(unit, vistiDi(kid.id, unit)), { mode: 'studio', noHints: true })
+        : startSession(kid.id, ST.ripassaList(unit, 6, vistiDi(kid.id, unit)), { mode: 'studio' }));
       const rp = app.querySelector('#rip'), vr = app.querySelector('#ver');
-      if (rp) rp.onclick = () => startSession(kid.id, ST.ripassaList(unit), { mode: 'studio' });
-      if (vr) vr.onclick = () => startSession(kid.id, ST.verificaList(unit), { mode: 'studio', noHints: true });
+      if (rp) rp.onclick = () => startSession(kid.id, ST.ripassaList(unit, 6, vistiDi(kid.id, unit)), { mode: 'studio' });
+      if (vr) vr.onclick = () => startSession(kid.id, ST.verificaList(unit, vistiDi(kid.id, unit)), { mode: 'studio', noHints: true });
     }
     app.querySelector('#menu').onclick = () => studioHome(kid.id);
   }

@@ -442,18 +442,32 @@ const ST = (() => {
   }
   const itemById = (u, id) => u.items.find((x) => x.id === id);
 
+  // Estrazione senza ripetizioni: prima gli esercizi non ancora visti, poi gli altri.
+  // `visti` è la memoria del giro in corso e si azzera quando il giro è completo.
+  function scegli(u, n, visti) {
+    const via = visti || [];
+    const presi = R.shuffle(u.items.filter((x) => !via.includes(x.id)))
+      .concat(R.shuffle(u.items.filter((x) => via.includes(x.id))))
+      .slice(0, Math.min(n, u.items.length));
+    for (const it of presi) if (!via.includes(it.id)) via.push(it.id);
+    if (via.length >= u.items.length) via.length = 0;
+    return presi;
+  }
+
   // Verifica: 8 esercizi distinti della stessa unità, mescolati.
   const VERIFICA_LEN = 8;
   const CAPITOLO_LEN = 10;
-  function verificaList(unit) {
-    const items = R.shuffle(unit.items).slice(0, Math.min(VERIFICA_LEN, unit.items.length));
-    return items.map((it, k) => ({
+  function verificaList(unit, visti) {
+    return scegli(unit, VERIFICA_LEN, visti).map((it, k) => ({
       id: `${unit.id}-v${k}`, name: unit.titolo, icon: unit.icon, unit, item: it,
       gen: genItem(unit, it),
     }));
   }
-  function ripassaList(unit, n) {
-    return R.range(n || 6).map(() => ({ id: unit.id, name: unit.titolo, icon: unit.icon, unit, gen: gen(unit) }));
+  // Ripasso: esercizi tutti diversi nella stessa sessione.
+  function ripassaList(unit, n, visti) {
+    return scegli(unit, n || 6, visti).map((it, k) => ({
+      id: `${unit.id}-r${k}`, name: unit.titolo, icon: unit.icon, unit, item: it, gen: genItem(unit, it),
+    }));
   }
   // Compito di fine capitolo: esercizi da più unità della stessa materia.
   function capitoloList(grade, mid) {
