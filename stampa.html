@@ -64,6 +64,7 @@
       ${lista.map((it, k) => `<tr><td>${k + 1}</td><td>${esc(it.type === 'number' ? it.answer : it.options[it.answer])}</td><td>${esc(it.explain)}</td></tr>`).join('')}
     </tbody></table>`;
   document.title = 'Verifica: ' + titolo;
+  if (g === 'prima') document.body.dataset.grade = 'prima';  // stampatello, come a schermo
 })();
 </script>
 </body>

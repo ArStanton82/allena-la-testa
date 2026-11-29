@@ -89,6 +89,8 @@
   const app = document.getElementById('app');
   const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
   const setTheme = (t) => { document.body.dataset.theme = t || ''; };
+  // La prima elementare si legge tutta in stampatello (CSS su body[data-grade]).
+  const setGrade = (g) => { document.body.dataset.grade = g || ''; };
   // Interruttore effetti per bambina: acceso di default, compatibile coi progressi già salvati.
   const fxOn = (id) => kidState(id).fx !== false;
   const syncFx = (id) => { if (window.FX) FX.setEnabled(id ? fxOn(id) : true); };
@@ -97,7 +99,7 @@
 
   // ---------- schermate ----------
   function home() {
-    S = null; setTheme(''); syncFx(null);
+    S = null; setTheme(''); setGrade(''); syncFx(null);
     app.innerHTML = `
       <header class="top"><h1>🧠 Palestra di logica</h1><p>Scegli la classe</p></header>
       <div class="kids">
@@ -113,7 +115,7 @@
 
   function kidHome(id) {
     const kid = kidById(id), ks = kidState(id);
-    S = null; setTheme(kid.theme); syncFx(id);
+    S = null; setTheme(kid.theme); setGrade(kid.grade); syncFx(id);
     const cats = CATS[kid.grade];
     app.innerHTML = `
       <div class="bar"><button class="back" aria-label="Indietro">←</button><h2>${kid.emoji} ${esc(kid.name)}</h2></div>
@@ -157,7 +159,7 @@
 
   function studioHome(id) {
     const kid = kidById(id);
-    S = null; setTheme(kid.theme); syncFx(id);
+    S = null; setTheme(kid.theme); setGrade(kid.grade); syncFx(id);
     const units = ST.units(kid.grade);
     const store = studioState(id);
     const due = ST.due(store);
@@ -474,9 +476,7 @@
     nb.classList.remove('hidden');
     nb.textContent = S.i + 1 >= S.list.length ? 'Voto 🏁' : 'Avanti ➜';
     nb.focus();
-    const wait = ok ? 800 : 2600;
-    const tok = S;
-    setTimeout(() => { if (S === tok && S.done) { S.i++; nextExercise(); } }, wait);
+    // Nessun passaggio automatico: il prossimo esercizio arriva solo col pulsante.
   }
 
   function reveal() {
@@ -602,7 +602,7 @@
   }
 
   function parents() {
-    setTheme('');
+    setTheme(''); setGrade('');
     const day = 86400000;
     app.innerHTML = `
       <div class="bar"><button class="back" aria-label="Indietro">←</button><h2>👪 Per i genitori</h2></div>

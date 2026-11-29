@@ -92,6 +92,17 @@ async def main():
                 await c.ev(f"__app.kidHome('{g}'); 1")
                 ok(f'{g}: nessun pulsante Studio', await c.ev("!document.querySelector('#studio')"))
 
+            # Prima elementare: tutto in stampatello; le altre classi no.
+            await c.ev("__app.kidHome('prima'); 1")
+            ok('prima: stampatello forzato', await c.ev("getComputedStyle(document.body).textTransform") == 'uppercase')
+            ok('prima: le etichette escono in maiuscolo', await c.ev("getComputedStyle(document.querySelector('.bar h2')).textTransform") == 'uppercase')
+            await c.ev("__app.startSession('prima', ['sequenze']); 1")
+            ok('prima: anche gli esercizi in stampatello', await c.ev("getComputedStyle(document.querySelector('.prompt')).textTransform") == 'uppercase')
+            await c.ev("__app.kidHome('quarta'); 1")
+            ok('quarta: nessuno stampatello', await c.ev("getComputedStyle(document.body).textTransform") == 'none')
+            await c.ev("__app.home(); 1")
+            ok('home: nessuno stampatello', await c.ev("getComputedStyle(document.body).textTransform") == 'none')
+
             await c.ev("__app.kidHome('quarta'); document.querySelector('#studio').click(); 1")
             ok('elenco unità completo', await c.ev("document.querySelectorAll('.unit-card[data-unit]').length") == 12)
             ok('ogni unità dichiara la data del registro', await c.ev("[...document.querySelectorAll('.unit-card[data-unit] .unit-meta')].every(e => /registro/.test(e.textContent))"))
@@ -137,7 +148,13 @@ async def main():
             await c.shot('22-studio-verifica.png')
             for k in range(8):
                 await rispondi(c, k < 6)
-                await asyncio.sleep(1.0 if k < 6 else 3.0)
+                await asyncio.sleep(.25)
+                if k == 0:
+                    await asyncio.sleep(1.5)
+                    conta = await c.ev("document.querySelector('.count').textContent")
+                    ok('verifica: non avanza da sola', str(conta).startswith('1/'), conta)
+                await c.ev("document.querySelector('.next-btn').click(); 1")
+                await asyncio.sleep(.25)
             ok('verifica: schermata di voto', await c.ev("!!document.querySelector('.grade')"))
             voto = await c.ev("Number(document.querySelector('.grade b').textContent)")
             sid = await c.ev("__app.S().list[0].unit.id")
@@ -157,8 +174,9 @@ async def main():
             # Ripresa di una verifica lasciata a metà.
             await c.ev("__app.studioHome('quarta'); document.querySelectorAll('.unit-card[data-unit]')[2].click(); 1")
             await c.ev("document.querySelector('#ver').click(); 1")
-            await rispondi(c, True); await asyncio.sleep(1.0)
-            await rispondi(c, False); await asyncio.sleep(3.0)
+            await rispondi(c, True); await asyncio.sleep(.25)
+            await c.ev("document.querySelector('.next-btn').click(); 1"); await asyncio.sleep(.3)
+            await rispondi(c, False); await asyncio.sleep(.4)
             await c.ev("__app.studioHome('quarta'); 1")
             ok('home: badge “riprendi” sull’unità interrotta', await c.ev("document.querySelectorAll('.badge').length") == 1)
             await c.ev("document.querySelectorAll('.unit-card[data-unit]')[2].click(); 1")
@@ -191,6 +209,7 @@ async def main():
             ok('stampa: otto esercizi sul foglio', await c.ev("document.querySelectorAll('#foglio ol > li').length") == 8)
             ok('stampa: griglia di correzione con otto righe', await c.ev("document.querySelectorAll('#foglio table tbody tr').length") == 8)
             ok('stampa: origine dichiarata', await c.ev("/registro/.test(document.querySelector('#foglio').textContent)"))
+            ok('stampa: quarta senza stampatello', await c.ev("getComputedStyle(document.body).textTransform") == 'none')
             await c.shot('27-studio-stampa.png')
 
             # Torno alla palestra per il report genitori.

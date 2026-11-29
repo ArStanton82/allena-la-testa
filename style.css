@@ -22,6 +22,12 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 button:disabled { cursor: default; }
 .hidden { display: none !important; }
 
+/* Prima elementare: si legge tutto in stampatello (solo su quella classe). */
+body[data-grade="prima"] { text-transform: uppercase; letter-spacing: .02em; }
+body[data-grade="prima"] .prompt { font-size: 1.22rem; }
+body[data-grade="prima"] .hint,
+body[data-grade="prima"] .feedback { letter-spacing: .01em; }
+
 /* home */
 .top { text-align: center; margin: 24px 0 20px; }
 .top h1 { margin: 0; font-size: 2rem; }

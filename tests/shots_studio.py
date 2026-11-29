@@ -61,7 +61,8 @@ async def main():
             await c.ev("__app.studioHome('quarta'); document.querySelectorAll('.unit-card[data-unit]')[0].click(); document.querySelector('#ver').click(); 1"); await asyncio.sleep(.3)
             await c.shot('33-desktop-verifica.png')
             for k in range(8):
-                await c.ev("__app.correct(); 1"); await asyncio.sleep(1.0)
+                await c.ev("__app.correct(); 1"); await asyncio.sleep(.25)
+                await c.ev("document.querySelector('.next-btn').click(); 1"); await asyncio.sleep(.3)
             await asyncio.sleep(.6); await c.shot('35-desktop-voto.png')
             await c.ev("location.href = new URL('stampa.html?g=quarta&u=b-sumeri', location.href).href; 1"); await asyncio.sleep(1.2)
             await c.shot('38-desktop-stampa.png')
