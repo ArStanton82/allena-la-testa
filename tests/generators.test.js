@@ -1,7 +1,7 @@
 // Verifica i generatori in Node: migliaia di esercizi per gioco e livello, invarianti rigorose.
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const ctx = { console, Math }; vm.createContext(ctx);
-vm.runInContext(['util.js', 'data.js', 'data-classi.js', 'gen-prima.js', 'gen-quarta.js', 'gen-classi.js', 'studio.js']
+vm.runInContext(['util.js', 'data.js', 'data-classi.js', 'gen-prima.js', 'gen-quarta.js', 'gen-classi.js', 'studio-nuove.js', 'studio.js']
   .map((f) => fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8')).join('\n')
   + '\nObject.assign(this,{R,GP,GQ,G2,G3,G5,GC,pickItem,ST,DEDUZIONE,VEROFALSO,ANALOGIE,DEDUZIONE_3,VEROFALSO_3,ANALOGIE_3,DEDUZIONE_5,VEROFALSO_5,ANALOGIE_5,SI_NO_NSP});', ctx);
 let fails = 0; const fail = (m) => { if (fails++ < 40) console.log('FAIL', m); };

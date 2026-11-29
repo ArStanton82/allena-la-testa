@@ -37,7 +37,7 @@ const ST = (() => {
     giorni: 'Ieri, oggi, domani',
   };
 
-  const PRIMA = [
+  const PRIMA = [...(SN.prima || []),
     {
       id: 'p-sillabe', mid: 'ita', materia: 'Italiano', icon: '🔤', titolo: IT.sillabe,
       dal: 'registro 27/11', nota: 'Lettura e riconoscimento delle sillabe FA FE FI FO FU.',
@@ -209,7 +209,7 @@ const ST = (() => {
     reticolo: 'Il reticolo geografico',
   };
 
-  const QUARTA = [
+  const QUARTA = [...(SN.quarta || []),
     {
       id: 'b-frazioni', mid: 'mate', materia: 'Matematica', icon: '➗', titolo: B.frazioni,
       dal: 'registro 26-27/11', nota: 'Frazioni complementari, equivalenti, proprie, improprie e apparenti.',
@@ -426,6 +426,12 @@ const ST = (() => {
     { id: 'sci', nome: 'Scienze', icon: '💧' },
     { id: 'geo', nome: 'Geografia', icon: '🧭' },
     { id: 'ing', nome: 'Inglese', icon: '🇬🇧' },
+    { id: 'civ', nome: 'Educazione civica', icon: '🏛️' },
+    { id: 'rel', nome: 'Religione', icon: '🕊️' },
+    { id: 'mus', nome: 'Musica', icon: '🎵' },
+    { id: 'art', nome: 'Arte e immagine', icon: '🎨' },
+    { id: 'tec', nome: 'Tecnologia', icon: '🔧' },
+    { id: 'mot', nome: 'Educazione fisica', icon: '🤸' },
   ];
 
   // Catalogo per la classe: unità pronte con generatore.

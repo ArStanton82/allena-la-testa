@@ -41,7 +41,9 @@ def testi_studio() -> list[str]:
     """Tutti i testi della sezione Studio della prima, presi dal catalogo JS."""
     codice = (
         "const fs=require('fs'),vm=require('vm');const c={console,Math};vm.createContext(c);"
-        f"vm.runInContext(fs.readFileSync('{ROOT}/js/util.js','utf8')+fs.readFileSync('{ROOT}/js/studio.js','utf8')"
+        f"vm.runInContext(fs.readFileSync('{ROOT}/js/util.js','utf8')+"
+        f"fs.readFileSync('{ROOT}/js/studio-nuove.js','utf8')+"
+        f"fs.readFileSync('{ROOT}/js/studio.js','utf8')"
         "+'\\nthis.ST=ST;',c);const t=new Set();"
         "for(const u of c.ST.units('prima'))for(const i of u.items){t.add(i.prompt);i.hints.forEach(h=>t.add(h));t.add(i.explain);}"
         "console.log(JSON.stringify([...t]));")
