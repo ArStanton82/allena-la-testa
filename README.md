@@ -1,9 +1,43 @@
 # 🧠 Allena la testa
 
+**Gioca qui → https://arstanton82.github.io/allena-la-testa/**
+
 Giochi di ragionamento logico e ripassi delle materie di classe, per la scuola primaria:
 **cinque percorsi**, dalla prima alla quinta, ciascuno con giochi e difficoltà proprie.
-Non è solo logica: dentro prima e quarta c'è anche la sezione Studio, che ricalcola il
-registro elettronico (vedi sotto).
+Si apre dal browser di telefono, tablet o computer, gratis, senza account e senza pubblicità.
+Non è solo logica: dentro prima e quarta c'è anche la sezione Studio, che ricalca gli
+argomenti del registro elettronico (vedi sotto).
+
+## Come si usa
+
+1. Si sceglie la classe.
+2. Si sceglie una delle tre strade:
+   - 🎯 **Allenamento misto**: 8 giochi a sorpresa, con più spazio a quelli dove si sbaglia di più;
+   - 📚 **Studio**: le materie di classe, con ripasso e verifica con voto (solo prima e quarta);
+   - 🎲 **Scegli un gioco**: l'elenco dei giochi della classe, ognuno con il suo livello.
+3. I genitori trovano i progressi in **👪 Per i genitori**, in fondo alla prima pagina.
+
+## 🤖 Come è nato e da dove vengono i contenuti
+
+Un genitore ha costruito questo progetto con l'aiuto di un **agente AI**, che ha
+scritto il codice, i giochi e gli esercizi.
+Per la sezione Studio l'agente **ha avuto accesso al registro elettronico Nuvola** delle
+classi dei figli, con le credenziali del genitore e **in sola lettura**. Dal registro prende
+solo gli **argomenti delle lezioni** («le frazioni complementari», «le sillabe FA FE FI»)
+e li trasforma in esercizi. Nel repo e nella pagina non finiscono nomi, voti, assenze né
+altri dati personali.
+
+Gli esercizi di Studio sono controllati in automatico nella forma (una sola risposta giusta,
+aiutino e spiegazione per ognuno), ma **non sono rivisti dagli insegnanti**. Sono un aiuto
+per ripassare a casa, non sostituiscono il libro né le indicazioni della maestra. Il voto
+su 10 è un punteggio di gioco, non un voto scolastico.
+
+## ✉️ Suggerimenti e modifiche
+
+Chiunque voglia migliorare il progetto (un esercizio sbagliato, un gioco nuovo, una
+correzione alla grafica, un'idea per un'altra classe) può scrivere a
+**d.denisi@proton.me** oppure aprire una *issue* o una *pull request* qui su GitHub.
+Insegnanti e genitori sono i benvenuti.
 
 | Percorso | Giochi |
 |---|---|
@@ -16,7 +50,7 @@ registro elettronico (vedi sotto).
 ## 📚 Studio: le materie di classe
 
 Dentro prima e quarta c'è una seconda sezione, separata dai giochi di logica, che allena
-**le materie che la classe sta facendo davvero**. Le unità ricalcano il registro
+**le materie che la classe sta facendo davvero**. Le unità ricalcano gli argomenti del registro
 elettronico: ogni unità dichiara materia, argomento e **data di origine** («registro 27/11»),
 così si vede a colpo d'occhio cosa è stato chiesto in classe. Dove l'indice del libro è
 disponibile, l'unità riporta anche la pagina da rileggere.
@@ -45,20 +79,17 @@ aiutino e spiegazione), perché il contenuto deve combaciare con il libro e con 
 
 ### Unità dalla settimana di scuola
 
-Una parte delle unità arriva da sola dal registro elettronico: sta in
-`js/studio-nuove.js`, generato, e `js/studio.js` le mette davanti alle sue. Le unità vivono
-come un file JSON ciascuna in `Documenti/nuvola-palestra/unita/<classe>/` (fuori dal repo):
-`applica_unita.py` le valida, ricompila il file generato, registra la voce per la prima,
-esegue i collaudi e pubblica solo se è tutto verde. Le unità più vecchie di 28 giorni
-escono da sole.
+Ogni venerdì l'agente legge gli argomenti della settimana dal registro e scrive una unità
+per argomento. Le unità generate stanno in `js/studio-nuove.js` e `js/studio.js` le mette
+davanti alle sue. Ogni unità è un file JSON tenuto fuori dal repo: uno script lo valida,
+ricompila il file generato, registra la voce per la prima, esegue i collaudi e pubblica
+solo se è tutto verde. Le unità più vecchie di 28 giorni escono da sole.
 
 ### Foglio di proposta
 
-`scripts/proponi_unita.py` (nel profilo, non nel repo) legge il registro degli ultimi 14 giorni
-e scrive un foglio di lavoro in `Documenti/nuvola-palestra/`: argomenti coperti, argomenti
-scoperti, unità non più citate da 21 giorni. Non tocca il repo: resta lo strumento manuale
-per guardare la settimana prima di scrivere, mentre il giro del venerdì lo fa
-`aggiorna_studio.py`.
+Uno script che sta fuori dal repo legge gli argomenti del registro degli ultimi 14 giorni
+e scrive un foglio di lavoro: argomenti coperti, argomenti scoperti e unità non più citate
+da 21 giorni. Non tocca il repo: serve a guardare la settimana prima di scrivere a mano.
 
 Le etichette sono neutre («Prima elementare», …): nessun nome di minore compare nel codice,
 negli id o nella storia git.
@@ -67,7 +98,7 @@ negli id o nella storia git.
 
 - Ogni gioco ha **4 livelli** (dal più semplice all'esperto): si sale dopo 3 esercizi giusti di fila al primo colpo, si scende dopo un esercizio non risolto.
 - Gli **aiutini** arrivano uno alla volta (anche da soli dopo un errore); la soluzione compare solo alla fine, con il ragionamento spiegato. L'opzione sbagliata si ritira, senza rossi né rimproveri.
-- Dopo la classe il **menu ha tre strade grandi**: «Allenamento misto», «Studio» (solo nelle classi con unità dal registro) e «Scegli un gioco», che apre l'elenco dei giochi con il livello di ciascuno. Grafica con caratteri arrotondati (Fredoka e Nunito, OFL, in `fonts/`, nessuna richiesta esterna).
+- Grafica pensata per bambini: pulsanti grandi (almeno 44 px), caratteri arrotondati (Fredoka e Nunito, licenza OFL, salvati in `fonts/`, nessuna richiesta a siti esterni), nessuna animazione continua. In prima tutto è in stampatello.
 - L'**allenamento misto** (8 esercizi) dà più spazio ai giochi dove si sbaglia di più.
 - La pagina **Per i genitori** mostra per ogni gioco livello, esercizi fatti, percentuale di perfetti e non risolti, e cosa rinforzare.
 - Il **feedback visivo** distingue tre esiti: coriandoli per la risposta giusta al primo colpo, un bagliore sobrio quando c'è stato un aiutino, e una pausa con indizio nuovo quando si sbaglia. Prime due classi = effetti vivaci; dalla terza in su = registro sobrio. Si spegne dal menu della classe e rispetta `prefers-reduced-motion`.
@@ -94,11 +125,14 @@ i giochi di ciascuna classe nella lista `CATS`, i generatori in `js/gen-*.js`.
 node tests/generators.test.js            # 2000 esercizi per gioco e livello: risposte valide, sudoku a soluzione unica, percorsi del robot, banche scritte a mano
 python tests/smoke_cdp.py                # Chromium headless: tutte e 5 le classi, tutti i giochi (anche al livello 4), risposte giuste e sbagliate, layout a 390 px, nessun errore in console
 python tests/studio_cdp.py               # Chromium headless: sezione Studio (unità, ripasso, verifica a 8 esercizi, voto, report genitori, layout a 390 px)
-python tests/live_check.py               # DOPO il push: la pagina pubblicata serve le 5 classi, il livello 4 e il sudoku 9x9
+python tests/live_check.py               # DOPO il push: la pagina pubblicata serve le 5 classi, le tre strade, il livello 4 e il sudoku 9x9
 python tests/contact_sheet.py            # foglio di contatto delle schermate degli effetti
 python tests/contact_sheet_classi.py     # foglio di contatto delle 5 classi + controllo schermate non vuote
 ```
 
 `smoke_cdp.py` scrive in `tests/out/` le schermate di tutti i giochi e degli effetti
-(`09-fx-*.png`), comprese le due varianti A/B per la quarta. Il collaudio locale usa
+(`09-fx-*.png`), comprese le due varianti A/B per la quarta. Il collaudo locale usa
 l'URL `file://`; `live_check.py` va lanciato solo dopo aver pubblicato.
+
+Il progetto non è collegato alla scuola né al registro Nuvola: è un lavoro privato di un
+genitore, messo a disposizione di tutti.
