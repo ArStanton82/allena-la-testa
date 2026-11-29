@@ -111,16 +111,17 @@ async def main():
             ok('home: nessuno stampatello', await c.ev("getComputedStyle(document.body).textTransform") == 'none')
 
             await c.ev("__app.kidHome('quarta'); document.querySelector('#studio').click(); 1")
-            ok('elenco unità completo', await c.ev("document.querySelectorAll('.unit-card[data-unit]').length") == 12)
+            n_unit = await c.ev("document.querySelectorAll('.unit-card[data-unit]').length")
+            ok('elenco unità completo', n_unit == await c.ev("ST.units('quarta').length") and n_unit >= 12, n_unit)
             ok('ogni unità dichiara la data del registro', await c.ev("[...document.querySelectorAll('.unit-card[data-unit] .unit-meta')].every(e => /registro/.test(e.textContent))"))
             ok('alcune unità rimandano alla pagina del libro', await c.ev("[...document.querySelectorAll('.unit-meta')].some(e => /libro p\\./.test(e.textContent))"))
             cap_n = await c.ev("document.querySelectorAll('.unit-card.cap').length")
-            ok('compito di capitolo per ogni materia', cap_n == 6, cap_n)
+            ok('compito di capitolo per ogni materia', cap_n == await c.ev("ST.materie('quarta').length"), cap_n)
             L = await c.ev(LAYOUT); ok('unità: nessun traboccamento a 390px', L['sw'] <= L['vw'], L)
             await c.shot('20-studio-unita.png')
 
             # Unità: pagina del libro, tre modi, link stampa.
-            await c.ev("document.querySelector('.unit-card[data-unit]').click(); 1")
+            await c.ev("[...document.querySelectorAll('.unit-card[data-unit]')].find(e => /libro p\\./.test(e.textContent)).click(); 1")
             ok('unità: pagina del libro indicata', await c.ev("/Libro: p\\./.test(document.querySelector('.card').textContent)"))
             ok('unità: link al foglio stampabile', await c.ev("/stampa\\.html\\?g=quarta&u=/.test(document.querySelector('a.link').getAttribute('href'))"))
             ok('unità: pulsante compito di capitolo', await c.ev("!!document.querySelector('#cap')"))

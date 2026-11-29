@@ -38,17 +38,25 @@ Tre modi, tutti con voto solo alla fine:
   griglia di correzione; `scripts/verifica_pdf.py` la salva in PDF.
 - I voti restano nel browser e compaiono nella pagina **Per i genitori** con la coda di ripasso.
 
-Le banche sono scritte a mano in `js/studio.js` (10-12 esercizi per unità, tutti con
-aiutino e spiegazione): niente generazione automatica, perché il contenuto deve combaciare
-con il libro e con la lezione. Aggiungere un'unità = aggiungere una voce con `mid`, `dal`,
-`items` (e `pagina` se il libro la riporta).
+Le banche scritte a mano stanno in `js/studio.js` (10-12 esercizi per unità, tutti con
+aiutino e spiegazione), perché il contenuto deve combaciare con il libro e con la lezione.
 
-### Ricambio delle unità
+### Unità dalla settimana di scuola
+
+Una parte delle unità arriva da sola dal registro elettronico: sta in
+`js/studio-nuove.js`, generato, e `js/studio.js` le mette davanti alle sue. Le unità vivono
+come un file JSON ciascuna in `Documenti/nuvola-palestra/unita/<classe>/` (fuori dal repo):
+`applica_unita.py` le valida, ricompila il file generato, registra la voce per la prima,
+esegue i collaudi e pubblica solo se è tutto verde. Le unità più vecchie di 28 giorni
+escono da sole.
+
+### Foglio di proposta
 
 `scripts/proponi_unita.py` (nel profilo, non nel repo) legge il registro degli ultimi 14 giorni
 e scrive un foglio di lavoro in `Documenti/nuvola-palestra/`: argomenti coperti, argomenti
-scoperti, unità non più citate da 21 giorni. Non tocca il repo. Un cron settimanale
-(lunedì 06:30) la produce da solo; le unità nuove si scrivono poi a mano.
+scoperti, unità non più citate da 21 giorni. Non tocca il repo: resta lo strumento manuale
+per guardare la settimana prima di scrivere, mentre il giro del venerdì lo fa
+`aggiorna_studio.py`.
 
 Le etichette sono neutre («Prima elementare», …): nessun nome di minore compare nel codice,
 negli id o nella storia git.
