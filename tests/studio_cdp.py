@@ -98,6 +98,13 @@ async def main():
             ok('prima: le etichette escono in maiuscolo', await c.ev("getComputedStyle(document.querySelector('.bar h2')).textTransform") == 'uppercase')
             await c.ev("__app.startSession('prima', ['sequenze']); 1")
             ok('prima: anche gli esercizi in stampatello', await c.ev("getComputedStyle(document.querySelector('.prompt')).textTransform") == 'uppercase')
+            # La voce esce dagli mp3 registrati, non da un servizio.
+            await c.ev("__app.kidHome('prima'); document.querySelector('#studio').click(); document.querySelectorAll('.unit-card[data-unit]')[0].click(); document.querySelector('#rip').click(); 1")
+            atteso = await c.ev("!!window.AUDIO && !!window.AUDIO[__app.S().ex.prompt]")
+            ok('prima: la domanda ha un mp3 registrato', atteso)
+            await c.ev("document.querySelector('.say').click(); 1"); await asyncio.sleep(.4)
+            src = await c.ev("(document.querySelector('audio') || {}).src")
+            ok('prima: l’audio parte dal file, non dal servizio', bool(src) and '/audio/' in src, src)
             await c.ev("__app.kidHome('quarta'); 1")
             ok('quarta: nessuno stampatello', await c.ev("getComputedStyle(document.body).textTransform") == 'none')
             await c.ev("__app.home(); 1")

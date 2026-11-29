@@ -214,6 +214,33 @@ for (const [name, L] of ALL) {
     if (v.length !== ctx.ST.VERIFICA_LEN) fail(`studio ${u.id}: verifica da ${v.length}`);
     if (!v.every((x) => x.item && x.item.id)) fail(`studio ${u.id}: verifica senza item`);
   }
+  // Voce registrata: ogni testo della prima deve avere l'mp3, e i file devono esistere.
+  {
+    const w = {};
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'audio-manifest.js'), 'utf8'),
+      vm.createContext({ window: w }));
+    const mappa = w.AUDIO || {};
+    const cercati = [];
+    for (const u of ctx.ST.units('prima')) for (const it of u.items) {
+      cercati.push(it.prompt, it.explain, ...it.hints);
+    }
+    const senza = cercati.filter((t) => !mappa[t]);
+    if (senza.length) fail(`voce: ${senza.length} testi della prima senza audio (es. «${senza[0]}»)`);
+    if (cercati.length < 200) fail(`voce: solo ${cercati.length} testi controllati`);
+    for (const [testo, file] of Object.entries(mappa)) {
+      const p = path.join(__dirname, '..', file);
+      if (!fs.existsSync(p)) { fail(`voce: manca il file ${file}`); continue; }
+      const peso = fs.statSync(p).size;
+      if (peso < 800 || peso > 200000) fail(`voce: peso anomalo per «${testo}» (${peso} B)`);
+      if (!/^audio\/[a-z0-9-]+\.mp3$/.test(file)) fail(`voce: nome file strano ${file}`);
+    }
+    // Le frasi fisse dei giochi devono esserci.
+    for (const f of ['Cosa viene dopo?', 'Chi è l’intruso?', 'Quale numero manca?', 'Bravissima!', 'Fantastico!']) {
+      if (!mappa[f]) fail(`voce: manca la frase «${f}»`);
+    }
+    console.log('voci registrate:', Object.keys(mappa).length);
+  }
+
   // Etichette materie: niente nomi di minori.
   for (const grade of ['prima', 'quarta']) for (const u of ctx.ST.units(grade)) {
     if (/Benedetta|Greta/.test(JSON.stringify(u))) fail(`studio ${u.id}: nome di minore`);

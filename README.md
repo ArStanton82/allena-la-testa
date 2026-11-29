@@ -60,7 +60,8 @@ negli id o nella storia git.
 - L'**allenamento misto** (8 esercizi) dà più spazio ai giochi dove si sbaglia di più.
 - La pagina **Per i genitori** mostra per ogni gioco livello, esercizi fatti, percentuale di perfetti e non risolti, e cosa rinforzare.
 - Il **feedback visivo** distingue tre esiti: coriandoli per la risposta giusta al primo colpo, un bagliore sobrio quando c'è stato un aiutino, e una pausa con indizio nuovo quando si sbaglia. Prime due classi = effetti vivaci; dalla terza in su = registro sobrio. Si spegne dal menu della classe e rispetta `prefers-reduced-motion`.
-- La **lettura ad alta voce** (`speechSynthesis` it-IT) è disponibile per prima e seconda, con interruttore nel menu.
+- La **lettura ad alta voce** esiste per prima e seconda, con interruttore nel menu. Non passa da nessun servizio a pagamento: le domande sono **mp3 già registrati** in `audio/` (voce piper italiana, generata una volta in locale) e il browser riproduce il file; se un testo non è registrato si ripiega sulla voce del dispositivo (`speechSynthesis`). Così la pagina resta pubblica e gratuita anche senza chiavi.
+- `scripts/genera_audio.py` rigenera i file: serve `piper` con la voce `it_IT-paola-medium`, poi `pip install piper-tts` e il modello da Hugging Face; il manifest `js/audio-manifest.js` si riscrive da solo.
 - I progressi stanno **solo nel browser** del dispositivo (localStorage): nessun account, nessun dato inviato.
 
 Successioni, sudoku, bilance, sistemi di frutta, combinatoria, robot, sequenze, griglie,

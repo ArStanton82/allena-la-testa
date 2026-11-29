@@ -66,7 +66,17 @@
   DB.kids = DB.kids || {};
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) { /* storage pieno o disattivato */ } };
   const kidById = (id) => KIDS.find((k) => k.id === id);
-  const ttsOn = (kid) => !!kid.tts && 'speechSynthesis' in window;
+  // Voce: si usano prima gli mp3 registrati (nessun servizio, nessun costo), poi la voce
+  // del dispositivo se c'è. La classe parla solo se una delle due strade esiste.
+  const audioDi = (t) => (window.AUDIO && t && window.AUDIO[t]) || null;
+  const ttsOn = (kid) => !!kid.tts && (!!window.AUDIO || 'speechSynthesis' in window);
+  const puoDire = (kid, t) => !!kid.tts && (!!audioDi(t) || 'speechSynthesis' in window);
+  let voceCorrente = null;
+  const stopVoce = () => {
+    try { if (voceCorrente) { voceCorrente.pause(); voceCorrente.remove(); } } catch (e) { /* niente */ }
+    voceCorrente = null;
+    try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) { /* niente */ }
+  };
   const kidState = (id) => (DB.kids[id] = DB.kids[id] || { cats: {}, seen: [], history: [], autoRead: true });
   const catState = (kid, cat) => {
     const k = kidState(kid);
@@ -75,10 +85,25 @@
 
   // ---------- voce (solo prima) ----------
   function speak(text) {
-    if (!('speechSynthesis' in window) || !text) return;
+    if (!text) return;
+    stopVoce();
+    const src = audioDi(text);
+    if (src) {
+      try {
+        const a = new Audio(src);
+        a.hidden = true; a.preload = 'auto';
+        a.addEventListener('ended', () => a.remove());
+        document.body.appendChild(a);
+        voceCorrente = a;
+        a.play().catch(() => { /* autoplay negato: resta l'icona */ });
+        return;
+      } catch (e) { /* si prova la voce del dispositivo */ }
+    }
+    if (!('speechSynthesis' in window)) return;
+    const pulito = String(text).replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF]/gu, '');
+    if (!pulito.trim()) return;
     try {
-      speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
+      const u = new SpeechSynthesisUtterance(pulito);
       u.lang = 'it-IT'; u.rate = 0.9;
       const v = speechSynthesis.getVoices().find((x) => x.lang && x.lang.startsWith('it'));
       if (v) u.voice = v;
@@ -99,7 +124,7 @@
 
   // ---------- schermate ----------
   function home() {
-    S = null; setTheme(''); setGrade(''); syncFx(null);
+    S = null; setTheme(''); setGrade(''); syncFx(null); stopVoce();
     app.innerHTML = `
       <header class="top"><h1>🧠 Palestra di logica</h1><p>Scegli la classe</p></header>
       <div class="kids">
@@ -115,7 +140,7 @@
 
   function kidHome(id) {
     const kid = kidById(id), ks = kidState(id);
-    S = null; setTheme(kid.theme); setGrade(kid.grade); syncFx(id);
+    S = null; setTheme(kid.theme); setGrade(kid.grade); syncFx(id); stopVoce();
     const cats = CATS[kid.grade];
     app.innerHTML = `
       <div class="bar"><button class="back" aria-label="Indietro">←</button><h2>${kid.emoji} ${esc(kid.name)}</h2></div>
@@ -159,7 +184,7 @@
 
   function studioHome(id) {
     const kid = kidById(id);
-    S = null; setTheme(kid.theme); setGrade(kid.grade); syncFx(id);
+    S = null; setTheme(kid.theme); setGrade(kid.grade); syncFx(id); stopVoce();
     const units = ST.units(kid.grade);
     const store = studioState(id);
     const due = ST.due(store);
@@ -345,7 +370,7 @@
       }
       answer = `<div class="rgrid" style="--n:${ex.N}">${head}${cells}</div>`;
     }
-    const canSpeak = ttsOn(kid);
+    const canSpeak = puoDire(kid, ex.speak || ex.prompt);
     const verif = S.mode === 'studio' && !S.hints;
     app.innerHTML = `
       <div class="bar"><button class="back" aria-label="Esci">✕</button>
@@ -409,7 +434,7 @@
     const h = ex.hints[S.hintsShown++];
     app.querySelector('.hints').insertAdjacentHTML('beforeend', `<div class="hint">💡 ${esc(h)}</div>`);
     if (manual) S.usedHint = true;
-    if (ttsOn(kidById(S.kid)) && kidState(S.kid).autoRead) speak(h.replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF]/gu, ''));
+    if (ttsOn(kidById(S.kid)) && kidState(S.kid).autoRead) speak(h);
   }
 
   function isCorrect(ex, v) {
@@ -494,7 +519,7 @@
     }
     feedback(`<b>Ecco come si ragiona:</b> ${esc(ex.explain)}`, 'explain');
     fx('reflect', { grade: kidById(S.kid).grade, origin: app.querySelector('.feedback.explain') });
-    if (ttsOn(kidById(S.kid)) && kidState(S.kid).autoRead) speak(ex.explain.replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF]/gu, ''));
+    if (ttsOn(kidById(S.kid)) && kidState(S.kid).autoRead) speak(ex.explain);
     finish('failed');
   }
 
