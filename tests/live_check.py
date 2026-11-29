@@ -8,7 +8,7 @@ import websockets
 
 CHROME = str(next(pathlib.Path('/root/.hermes/tools').glob('chromium-*/chrome-linux64/chrome')))
 # LOGICA_URL permette di collaudare lo script sul file locale prima del push.
-URL = os.environ.get('LOGICA_URL') or ('https://arstanton82.github.io/esercizi-logica/?v=' + str(int(time.time())))
+URL = os.environ.get('LOGICA_URL') or ('https://arstanton82.github.io/allena-la-testa/?v=' + str(int(time.time())))
 BAD = []
 
 

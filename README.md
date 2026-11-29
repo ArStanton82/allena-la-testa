@@ -1,7 +1,9 @@
-# 🧠 Palestra di logica
+# 🧠 Allena la testa
 
-Esercizi di ragionamento logico per la scuola primaria: **cinque percorsi**, dalla prima
-alla quinta, ciascuno con giochi e difficoltà proprie.
+Giochi di ragionamento logico e ripassi delle materie di classe, per la scuola primaria:
+**cinque percorsi**, dalla prima alla quinta, ciascuno con giochi e difficoltà proprie.
+Non è solo logica: dentro prima e quarta c'è anche la sezione Studio, che ricalcola il
+registro elettronico (vedi sotto).
 
 | Percorso | Giochi |
 |---|---|

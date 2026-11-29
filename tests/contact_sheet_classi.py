@@ -57,7 +57,7 @@ H = max(h for _, _, h in imgs)
 sheet = Image.new('RGB', (cols * W + (cols + 1) * GAP,
                           TITLE + rows * (H + LABEL) + (rows + 1) * GAP), '#f4f6fb')
 d = ImageDraw.Draw(sheet)
-d.text((GAP, 12), 'Palestra di logica · dalla prima alla quinta (parte alta delle schermate, 390 px)',
+d.text((GAP, 12), 'Allena la testa · dalla prima alla quinta (parte alta delle schermate, 390 px)',
        font=font(15, True), fill='#1f2433')
 for i, (im, label, h) in enumerate(imgs):
     r, c = divmod(i, cols)

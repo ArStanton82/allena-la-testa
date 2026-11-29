@@ -1,4 +1,4 @@
-// Palestra di logica: interfaccia, sessioni, progressi (salvati solo sul dispositivo).
+// Allena la testa: interfaccia, sessioni, progressi (salvati solo sul dispositivo).
 (() => {
   // Per cambiare etichette o aggiungere una classe basta modificare questa lista.
   // tts = le domande vengono lette ad alta voce (prime due classi).
@@ -126,7 +126,7 @@
   function home() {
     S = null; setTheme(''); setGrade(''); syncFx(null); stopVoce();
     app.innerHTML = `
-      <header class="top"><h1>🧠 Palestra di logica</h1><p>Scegli la classe</p></header>
+      <header class="top"><h1>🧠 Allena la testa</h1><p>Scegli la classe</p></header>
       <div class="kids">
         ${KIDS.map((k) => `<button class="kid-card" data-kid="${k.id}" data-theme="${k.theme}">
           <span class="kid-emoji">${k.emoji}</span><span class="kid-name">${esc(k.name)}</span><span class="kid-class">${k.classe}</span></button>`).join('')}
