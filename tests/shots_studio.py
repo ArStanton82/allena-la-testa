@@ -69,6 +69,12 @@ async def main():
             await c.ev("__app.parents(); 1"); await asyncio.sleep(.3)
             await c.ev("document.querySelectorAll('section.parent')[3].scrollIntoView(); 1"); await asyncio.sleep(.3)
             await c.shot('36-desktop-genitori.png')
+            # Prima elementare, a misura telefono.
+            await c.send('Emulation.setDeviceMetricsOverride', {'width': 390, 'height': 900, 'deviceScaleFactor': 2, 'mobile': True})
+            await c.ev("__app.kidHome('prima'); document.querySelector('#studio').click(); 1"); await asyncio.sleep(.4)
+            await c.shot('28-prima-unita.png')
+            await c.ev("document.querySelectorAll('.unit-card[data-unit]')[1].click(); 1"); await asyncio.sleep(.3)
+            await c.shot('29-prima-unita-dettaglio.png')
     finally:
         p.kill()
 
