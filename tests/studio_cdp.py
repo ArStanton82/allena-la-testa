@@ -150,6 +150,8 @@ async def main():
             await c.ev("document.querySelectorAll('.unit-card[data-unit]')[1].click(); document.querySelector('#ver').click(); 1")
             ok('verifica: nessun pulsante aiutino', await c.ev("!document.querySelector('.hint-btn')"))
             ok('verifica: etichetta “verifica”', await c.ev("/verifica/.test(document.querySelector('.lvl').textContent)"))
+            opts = await c.ev("[...document.querySelectorAll('.opts button')].map(b => b.innerText.trim())")
+            ok('verifica: opzioni leggibili (niente object Object)', bool(opts) and not any('object Object' in t for t in opts), opts)
             ok('verifica: 8 esercizi in elenco', await c.ev("__app.S().list.length") == 8)
             ok('verifica: esercizi tutti diversi', await c.ev("new Set(__app.S().list.map(x => x.item.id)).size") == 8)
             ok('verifica: in corso, segnata per la ripresa', await c.ev("!!__app.DB().kids['quarta'].studio[__app.S().list[0].unit.id].open"))
