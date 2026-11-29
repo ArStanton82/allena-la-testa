@@ -176,6 +176,12 @@ button:disabled { cursor: default; }
 .grade.mid b { color: #9a6b00; }
 .grade.weak b { color: var(--no); }
 .why { font-weight: 400; margin-top: 4px; }
+.actions.wrap { flex-wrap: wrap; justify-content: center; gap: 8px; }
+.actions.wrap .next-btn { margin-left: 0; }
+.badge { font-size: .78rem; padding: 3px 9px; border-radius: 99px; background: var(--info-soft); color: #7a5200; }
+.badge.due { background: var(--no-soft); color: var(--no); }
+.big-start.due { background: var(--no-soft); box-shadow: inset 0 0 0 2px var(--no); }
+.unit-card.cap { border: 2px dashed var(--accent); background: var(--card); }
 
 /* fine */
 .end { text-align: center; }

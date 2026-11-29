@@ -44,17 +44,28 @@ async def main():
             await c.send('Emulation.setDeviceMetricsOverride', {'width': 1180, 'height': 1000, 'deviceScaleFactor': 2, 'mobile': False})
             await c.ev("localStorage.clear(); location.reload(); 1"); await asyncio.sleep(1)
             await c.ev("__app.kidHome('quarta'); 1"); await asyncio.sleep(.3); await c.shot('30-desktop-classe.png')
+            await c.ev("""(() => {
+              const k = __app.DB().kids['quarta'] = __app.DB().kids['quarta'] || { cats: {}, seen: [], history: [], autoRead: true };
+              k.studio = k.studio || {};
+              const sid = __app.ST.units('quarta')[2].id;
+              k.studio[sid] = { n: 1, best: 8, last: 8, later: { [__app.ST.unitById('quarta', sid).items[0].id]: { s: 0, d: '2000-01-01' } },
+                                open: { ids: __app.ST.verificaList(__app.ST.unitById('quarta', sid)).map(x => x.item.id), i: 3, res: [] } };
+              return 1;
+            })()""")
             await c.ev("document.querySelector('#studio').click(); 1"); await asyncio.sleep(.3)
             await c.shot('31-desktop-unita.png')
-            await c.ev("document.querySelectorAll('.unit-card')[0].click(); 1"); await asyncio.sleep(.3)
+            await c.ev("document.querySelectorAll('.unit-card[data-unit]')[0].click(); 1"); await asyncio.sleep(.3)
             await c.shot('32-desktop-unita-dettaglio.png')
-            await c.ev("document.querySelector('#ver').click(); 1"); await asyncio.sleep(.3)
+            await c.ev("__app.studioHome('quarta'); document.querySelectorAll('.unit-card[data-unit]')[2].click(); 1"); await asyncio.sleep(.3)
+            await c.shot('37-desktop-ripresa.png')
+            await c.ev("__app.studioHome('quarta'); document.querySelectorAll('.unit-card[data-unit]')[0].click(); document.querySelector('#ver').click(); 1"); await asyncio.sleep(.3)
             await c.shot('33-desktop-verifica.png')
             for k in range(8):
                 await c.ev("__app.correct(); 1"); await asyncio.sleep(1.0)
-                if k == 2:
-                    await c.shot('34-desktop-verifica-errore.png') if False else None
             await asyncio.sleep(.6); await c.shot('35-desktop-voto.png')
+            await c.ev("location.href = new URL('stampa.html?g=quarta&u=b-sumeri', location.href).href; 1"); await asyncio.sleep(1.2)
+            await c.shot('38-desktop-stampa.png')
+            await c.ev("location.href = new URL('index.html', location.href).href; 1"); await asyncio.sleep(1.2)
             await c.ev("__app.parents(); 1"); await asyncio.sleep(.3)
             await c.ev("document.querySelectorAll('section.parent')[3].scrollIntoView(); 1"); await asyncio.sleep(.3)
             await c.shot('36-desktop-genitori.png')

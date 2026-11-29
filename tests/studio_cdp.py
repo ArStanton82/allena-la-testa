@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Collaudo della sezione Studio: ripasso, verifica, voto, report genitori, layout mobile.
+"""Collaudo della sezione Studio: unità, capitoli, verifica con voto, ripasso dilazionato,
+ripresa della verifica interrotta, foglio stampabile, report genitori, layout mobile.
 Uso: /usr/local/lib/hermes-agent/venv/bin/python tests/studio_cdp.py"""
 import asyncio, base64, json, pathlib, subprocess, sys, tempfile, time, urllib.request
 import websockets
@@ -70,24 +71,30 @@ async def main():
             await c.send('Emulation.setDeviceMetricsOverride', {'width': 390, 'height': 844, 'deviceScaleFactor': 2, 'mobile': True})
             await c.ev("localStorage.clear(); location.reload(); 1"); await asyncio.sleep(1)
 
-            # Il pulsante Studio compare solo dove ci sono unità.
+            # Il pulsante Studio compare solo dove ci sono unità (prima e quarta).
             await c.ev("__app.kidHome('quarta'); 1")
             ok('quarta: pulsante Studio presente', await c.ev("!!document.querySelector('#studio')"))
-            await c.ev("__app.kidHome('terza'); 1")
-            ok('terza: nessun pulsante Studio (nessuna unità)', await c.ev("!document.querySelector('#studio')"))
+            for g in ('seconda', 'terza', 'quinta'):
+                await c.ev(f"__app.kidHome('{g}'); 1")
+                ok(f'{g}: nessun pulsante Studio', await c.ev("!document.querySelector('#studio')"))
 
             await c.ev("__app.kidHome('quarta'); document.querySelector('#studio').click(); 1")
-            ok('elenco unità', await c.ev("document.querySelectorAll('.unit-card').length") == 5)
-            ok('ogni unità dichiara la data del registro', await c.ev("[...document.querySelectorAll('.unit-meta')].every(e => /registro/.test(e.textContent))"))
+            ok('elenco unità completo', await c.ev("document.querySelectorAll('.unit-card[data-unit]').length") == 12)
+            ok('ogni unità dichiara la data del registro', await c.ev("[...document.querySelectorAll('.unit-card[data-unit] .unit-meta')].every(e => /registro/.test(e.textContent))"))
+            ok('alcune unità rimandano alla pagina del libro', await c.ev("[...document.querySelectorAll('.unit-meta')].some(e => /libro p\\./.test(e.textContent))"))
+            cap_n = await c.ev("document.querySelectorAll('.unit-card.cap').length")
+            ok('compito di capitolo per ogni materia', cap_n == 6, cap_n)
             L = await c.ev(LAYOUT); ok('unità: nessun traboccamento a 390px', L['sw'] <= L['vw'], L)
             await c.shot('20-studio-unita.png')
 
-            # Ripasso: aiutino disponibile e funzionante.
-            await c.ev("document.querySelectorAll('.unit-card')[0].click(); 1")
-            ok('unità: due modi (ripassa e verifica)', await c.ev("!!document.querySelector('#rip') && !!document.querySelector('#ver')"))
+            # Unità: pagina del libro, tre modi, link stampa.
+            await c.ev("document.querySelector('.unit-card[data-unit]').click(); 1")
+            ok('unità: pagina del libro indicata', await c.ev("/Libro: p\\./.test(document.querySelector('.card').textContent)"))
+            ok('unità: link al foglio stampabile', await c.ev("/stampa\\.html\\?g=quarta&u=/.test(document.querySelector('a.link').getAttribute('href'))"))
+            ok('unità: pulsante compito di capitolo', await c.ev("!!document.querySelector('#cap')"))
             await c.ev("document.querySelector('#rip').click(); 1")
             ok('ripasso: etichetta nell’intestazione', await c.ev("/ripasso/.test(document.querySelector('.lvl').textContent)"))
-            ok('ripasso: pulsante aiutino presente', await c.ev("!!document.querySelector('.hint-btn')"))
+            ok('ripasso: aiutino presente', await c.ev("!!document.querySelector('.hint-btn')"))
             await c.ev("document.querySelector('.hint-btn').click(); 1")
             ok('ripasso: l’aiutino compare', await c.ev("document.querySelectorAll('.hint').length") >= 1)
             ok('ripasso: nessun voto a metà', await c.ev("!document.querySelector('.grade')"))
@@ -95,31 +102,81 @@ async def main():
 
             # Verifica: 8 esercizi, 6 giusti e 2 sbagliati, un solo tentativo.
             await c.ev("__app.studioHome('quarta'); 1")
-            await c.ev("document.querySelectorAll('.unit-card')[1].click(); document.querySelector('#ver').click(); 1")
+            await c.ev("document.querySelectorAll('.unit-card[data-unit]')[1].click(); document.querySelector('#ver').click(); 1")
             ok('verifica: nessun pulsante aiutino', await c.ev("!document.querySelector('.hint-btn')"))
             ok('verifica: etichetta “verifica”', await c.ev("/verifica/.test(document.querySelector('.lvl').textContent)"))
             ok('verifica: 8 esercizi in elenco', await c.ev("__app.S().list.length") == 8)
-            ok('verifica: esercizi tutti diversi', await c.ev("JSON.stringify(__app.S().list.map(x => x.id)).match(/([a-z]+-v\\d+)/g).length === 8"))
+            ok('verifica: esercizi tutti diversi', await c.ev("new Set(__app.S().list.map(x => x.item.id)).size") == 8)
+            ok('verifica: in corso, segnata per la ripresa', await c.ev("!!__app.DB().kids['quarta'].studio[__app.S().list[0].unit.id].open"))
             await c.shot('22-studio-verifica.png')
             for k in range(8):
                 await rispondi(c, k < 6)
                 await asyncio.sleep(1.0 if k < 6 else 3.0)
             ok('verifica: schermata di voto', await c.ev("!!document.querySelector('.grade')"))
             voto = await c.ev("Number(document.querySelector('.grade b').textContent)")
-            ok('verifica: voto coerente con 6 giusti su 8', 7 <= voto <= 8, voto)
+            sid = await c.ev("__app.S().list[0].unit.id")
+            rec = await c.ev(f"JSON.stringify(__app.DB().kids['quarta'].studio['{sid}'] || {{}})")
+            rec = json.loads(rec) if isinstance(rec, str) else (rec or {})
+            ok('verifica: voto coerente con 6 su 8', 7 <= voto <= 8, voto)
             ok('verifica: elenco “da ripassare”', await c.ev("document.querySelectorAll('.res li').length") == 2)
-            ok('verifica: voto salvato nel dispositivo', await c.ev("__app.DB().kids['quarta'].studio['b-possessivi'].last") == voto)
+            ok('verifica: voto salvato nel dispositivo', rec.get('last') == voto, rec.get('last'))
+            ok('verifica: due esercizi in coda di ripasso', len(rec.get('later') or {}) == 2, rec.get('later'))
+            ok('verifica: chiusa, niente più ripresa', 'open' not in rec)
             L = await c.ev(LAYOUT); ok('voto: nessun traboccamento a 390px', L['sw'] <= L['vw'], L)
             await c.shot('23-studio-voto.png')
-
             ok('voto: “riprova” presente', await c.ev("!!document.querySelector('#again')"))
-            ok('voto: “prima ripasso” presente', await c.ev("!!document.querySelector('#rip')"))
+            await c.ev("__app.studioHome('quarta'); document.querySelectorAll('.unit-card[data-unit]')[1].click(); 1")
+            ok('unità già verificata oggi: lo dice', await c.ev("/già fatta oggi/.test(document.querySelector('#ver').textContent)"))
 
-            # Report per i genitori con la tabella delle verifiche.
+            # Ripresa di una verifica lasciata a metà.
+            await c.ev("__app.studioHome('quarta'); document.querySelectorAll('.unit-card[data-unit]')[2].click(); 1")
+            await c.ev("document.querySelector('#ver').click(); 1")
+            await rispondi(c, True); await asyncio.sleep(1.0)
+            await rispondi(c, False); await asyncio.sleep(3.0)
+            await c.ev("__app.studioHome('quarta'); 1")
+            ok('home: badge “riprendi” sull’unità interrotta', await c.ev("document.querySelectorAll('.badge').length") == 1)
+            await c.ev("document.querySelectorAll('.unit-card[data-unit]')[2].click(); 1")
+            ok('unità: pulsante di ripresa', await c.ev("!!document.querySelector('#reso')"))
+            await c.ev("document.querySelector('#reso').click(); 1")
+            ok('ripresa: si riparte dal punto giusto', await c.ev("__app.S().i") == 2)
+            ok('ripresa: risposte già date conservate', await c.ev("__app.S().results.length") == 2)
+            await c.shot('25-studio-ripresa.png')
+
+            # Ripasso dilazionato: un esercizio scaduto compare e, risolto, esce.
+            await c.ev("""(() => {
+              const k = __app.DB().kids['quarta'], sid = 'b-possessivi';
+              k.studio[sid] = k.studio[sid] || { n: 0, best: 0, last: 0 };
+              const it = __app.ST.unitById('quarta', sid).items[0].id;
+              k.studio[sid].later = { [it]: { s: 0, d: '2000-01-01' } };
+              __app.studioHome('quarta'); return 1;
+            })()""")
+            ok('home: pulsante “da ripassare oggi”', await c.ev("!!document.querySelector('#due')"))
+            ok('home: badge sull’unità con esercizi scaduti', await c.ev("!!document.querySelector('.badge.due')"))
+            await c.shot('26-studio-da-ripassare.png')
+            await c.ev("document.querySelector('#due').click(); 1")
+            ok('ripasso dilazionato: sessione con l’esercizio scaduto', await c.ev("__app.S().list.length") == 1)
+            ok('ripasso dilazionato: aiutini attivi', await c.ev("!!document.querySelector('.hint-btn')"))
+            await c.ev("__app.correct(); 1"); await asyncio.sleep(.8)
+            ok('ripasso dilazionato: superato, esce dalla coda', await c.ev("__app.ST.due(__app.DB().kids['quarta'].studio).length") == 0)
+
+            # Foglio stampabile.
+            await c.ev("location.href = new URL('stampa.html?g=quarta&u=b-frazioni', location.href).href; 1")
+            await asyncio.sleep(1.5)
+            ok('stampa: otto esercizi sul foglio', await c.ev("document.querySelectorAll('#foglio ol > li').length") == 8)
+            ok('stampa: griglia di correzione con otto righe', await c.ev("document.querySelectorAll('#foglio table tbody tr').length") == 8)
+            ok('stampa: origine dichiarata', await c.ev("/registro/.test(document.querySelector('#foglio').textContent)"))
+            await c.shot('27-studio-stampa.png')
+
+            # Torno alla palestra per il report genitori.
+            await c.ev("location.href = new URL('index.html', location.href).href; 1")
+            await asyncio.sleep(1.5)
+
+            # Report per i genitori.
             await c.ev("__app.parents(); 1")
             ok('genitori: sezione Studio', await c.ev("/Studio: verifiche/.test(document.body.innerText)"))
-            ok('genitori: voto visibile', await c.ev("/\\/10/.test(document.body.innerText)"))
+            ok('genitori: colonna “da ripassare”', await c.ev("/Da ripassare/.test(document.body.innerText)"))
             ok('genitori: registro citato', await c.ev("/Le unità seguono il registro/.test(document.body.innerText)"))
+            ok('genitori: voto visibile', await c.ev("/\\/10/.test(document.body.innerText)"))
             await c.shot('24-studio-genitori.png')
 
             # Azzeramento: anche i voti spariscono.

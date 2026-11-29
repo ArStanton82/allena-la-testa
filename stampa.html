@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Verifica da stampare</title>
+  <style>
+    /* Foglio autonomo: qui margini e font sono quelli della carta. */
+    @page { size: A4; margin: 18mm 16mm; }
+    body { font: 13pt/1.5 Georgia, 'Times New Roman', serif; color: #111; margin: 0 auto; max-width: 180mm; }
+    h1 { font-size: 17pt; margin: 0 0 4px; }
+    .sub { color: #555; margin: 0 0 14px; font-size: 11pt; }
+    .intest { display: flex; justify-content: space-between; gap: 12px; font-size: 11pt; margin-bottom: 16px; }
+    .intest span { border-bottom: 1px solid #999; min-width: 55mm; display: inline-block; }
+    ol { padding-left: 20px; margin: 0 0 18px; }
+    li { margin-bottom: 10px; page-break-inside: avoid; }
+    .opts { list-style: none; padding: 0; margin: 4px 0 0; display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 12pt; }
+    .opts li { margin: 0; }
+    .opts .box { display: inline-block; width: 12px; height: 12px; border: 1px solid #333; margin-right: 5px; vertical-align: -1px; }
+    .num { display: inline-block; width: 26mm; border-bottom: 1px solid #333; }
+    h2 { font-size: 13pt; margin: 22px 0 8px; padding-top: 10px; border-top: 1px dashed #999; page-break-before: always; }
+    table { width: 100%; border-collapse: collapse; font-size: 10.5pt; }
+    th, td { border: 1px solid #bbb; padding: 4px 6px; text-align: left; vertical-align: top; }
+    th { background: #eee; }
+    .bar { position: fixed; top: 6px; right: 6px; display: flex; gap: 8px; }
+    .bar button, .bar a { font: 11pt system-ui, sans-serif; padding: 8px 12px; border-radius: 8px; border: 1px solid #888; background: #fff; color: #111; text-decoration: none; cursor: pointer; }
+    .err { color: #b00; }
+    @media print { .bar { position: static; justify-content: flex-end; margin-bottom: 10px; } }
+  </style>
+</head>
+<body>
+<div class="bar"><a href="index.html">← Palestra</a><button onclick="window.print()">🖨️ Stampa</button></div>
+<main id="foglio"><p>Preparo il foglio…</p></main>
+<script src="js/util.js"></script>
+<script src="js/studio.js"></script>
+<script>
+(() => {
+  const q = new URLSearchParams(location.search);
+  const g = q.get('g'), u = q.get('u'), m = q.get('m');
+  const n = Math.max(0, Math.min(14, Number(q.get('n')) || 0));  // 0 = misura standard
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const out = document.getElementById('foglio');
+  const unit = u ? ST.unitById(g, u) : null;
+  const mat = ST.MATERIE.find((x) => x.id === m);
+  if (!unit && !(mat && g)) { out.innerHTML = '<p class="err">Indica una unità (?u=) o una materia (?m=).</p>'; return; }
+  const lista = unit
+    ? R.shuffle(unit.items).slice(0, Math.min(n || ST.VERIFICA_LEN, unit.items.length))
+    : ST.capitoloList(g, m).map((x) => x.item);
+  const titolo = unit ? `${unit.materia} — ${unit.titolo}` : `Compito di fine capitolo — ${mat.nome}`;
+  const nota = unit ? unit.nota : 'Esercizi su più argomenti della materia.';
+  const righe = lista.map((it, k) => {
+    const corpo = it.type === 'number'
+      ? '<span class="num"></span>'
+      : `<ul class="opts">${it.options.map((o) => `<li><span class="box"></span>${esc(o)}</li>`).join('')}</ul>`;
+    return `<li>${esc(it.prompt)}${corpo}</li>`;
+  }).join('');
+  out.innerHTML = `
+    <h1>Verifica: ${esc(titolo)}</h1>
+    <p class="sub">${esc(nota)} · ${lista.length} esercizi${unit && unit.pagina ? ` · libro p. ${esc(unit.pagina)}` : ''} · origine: ${esc(unit ? unit.dal : 'registro, più lezioni')}</p>
+    <p class="intest"><span>Nome</span><span>Data</span><span>Punti ____ / ${lista.length}</span></p>
+    <ol>${righe}</ol>
+    <h2>Griglia di correzione (per il genitore)</h2>
+    <table><thead><tr><th>n.</th><th>Risposta giusta</th><th>Come si ragiona</th></tr></thead><tbody>
+      ${lista.map((it, k) => `<tr><td>${k + 1}</td><td>${esc(it.type === 'number' ? it.answer : it.options[it.answer])}</td><td>${esc(it.explain)}</td></tr>`).join('')}
+    </tbody></table>`;
+  document.title = 'Verifica: ' + titolo;
+})();
+</script>
+</body>
+</html>

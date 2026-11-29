@@ -16,17 +16,39 @@ alla quinta, ciascuno con giochi e difficoltà proprie.
 Dentro prima e quarta c'è una seconda sezione, separata dai giochi di logica, che allena
 **le materie che la classe sta facendo davvero**. Le unità ricalcano il registro
 elettronico: ogni unità dichiara materia, argomento e **data di origine** («registro 27/11»),
-così si vede a colpo d'occhio cosa è stato chiesto in classe.
+così si vede a colpo d'occhio cosa è stato chiesto in classe. Dove l'indice del libro è
+disponibile, l'unità riporta anche la pagina da rileggere.
+
+Solo prima e quarta hanno questa sezione: sono le uniche due classi di cui esiste un
+registro con gli argomenti.
+
+Tre modi, tutti con voto solo alla fine:
 
 - **Ripassa**: esercizi con aiutini, nessun voto.
-- **Verifica**: 8 esercizi, un solo tentativo, nessun aiutino; alla fine un **voto su 10**,
-  il commento e l'elenco **«da ripassare»** con la spiegazione di ogni errore. Poi si può
-  riprovare (gli esercizi cambiano) o tornare a ripassare.
-- I voti restano nel browser e compaiono nella pagina **Per i genitori**, unità per unità.
+- **Verifica**: 8 esercizi di una unità, un solo tentativo, nessun aiutino; alla fine un
+  **voto su 10**, il commento e l'elenco **«da ripassare»** con la spiegazione di ogni errore.
+- **Compito di fine capitolo**: 10 esercizi su due o più unità della stessa materia.
+- Una verifica al giorno per unità è il ritmo consigliato: se è già stata fatta oggi il
+  pulsante lo dice.
+- Una verifica lasciata a metà resta segnata: badge sull'unità e pulsante **«Riprendi»**,
+  senza rifare gli esercizi già risposti.
+- **Ripasso dilazionato**: gli esercizi sbagliati tornano dopo **1, poi 3, poi 7 giorni**;
+  finché sono in coda compare «⏰ Da ripassare oggi». Rispondere bene li allontana.
+- **Foglio stampabile**: `stampa.html?g=quarta&u=<unità>` produce la verifica in A4 con la
+  griglia di correzione; `scripts/verifica_pdf.py` la salva in PDF.
+- I voti restano nel browser e compaiono nella pagina **Per i genitori** con la coda di ripasso.
 
 Le banche sono scritte a mano in `js/studio.js` (10-12 esercizi per unità, tutti con
 aiutino e spiegazione): niente generazione automatica, perché il contenuto deve combaciare
-con il libro e con la lezione. Aggiungere un'unità = aggiungere una voce con `dal:` e `items`.
+con il libro e con la lezione. Aggiungere un'unità = aggiungere una voce con `mid`, `dal`,
+`items` (e `pagina` se il libro la riporta).
+
+### Ricambio delle unità
+
+`scripts/proponi_unita.py` (nel profilo, non nel repo) legge il registro degli ultimi 14 giorni
+e scrive un foglio di lavoro in `Documenti/nuvola-palestra/`: argomenti coperti, argomenti
+scoperti, unità non più citate da 21 giorni. Non tocca il repo. Un cron settimanale
+(lunedì 06:30) la produce da solo; le unità nuove si scrivono poi a mano.
 
 Le etichette sono neutre («Prima elementare», …): nessun nome di minore compare nel codice,
 negli id o nella storia git.
@@ -49,6 +71,8 @@ analogie sono scritti a mano in `js/data.js` (quarta) e `js/data-classi.js` (ter
 ## Uso
 
 Pagina statica, senza build: basta aprire `index.html` o pubblicarla con GitHub Pages.
+Per la verifica su carta: `stampa.html?g=quarta&u=b-frazioni` nel browser, oppure
+`python scripts/verifica_pdf.py quarta b-frazioni` (o `--materia mate` per un capitolo).
 Le classi (etichette, emoji, colori) si cambiano in cima a `js/app.js` (lista `KIDS`);
 i giochi di ciascuna classe nella lista `CATS`, i generatori in `js/gen-*.js`.
 

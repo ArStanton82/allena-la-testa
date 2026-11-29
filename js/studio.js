@@ -1,13 +1,19 @@
 // Sezione «Studio»: esercizi sulle materie che la classe sta facendo davvero.
 // Le unità ricalcano il registro elettronico (data di origine indicata su ogni unità).
-// Due modalità: «Ripassa» (aiutini, nessun voto) e «Verifica» (8 esercizi, un solo
-// tentativo, voto finale su 10 e elenco di cosa ripassare).
+// Tre modi: «Ripassa» (aiutini, nessun voto), «Verifica» (8 esercizi, un tentativo,
+// voto finale su 10) e «Compito di fine capitolo» (10 esercizi su una materia intera).
+// Gli errori tornano dopo 1, 3 e 7 giorni (ripasso dilazionato).
 const ST = (() => {
   const o = (html) => ({ html });
   const primaFrase = (t) => String(t).split(/(?<=\.)\s/)[0];
   const lista = (h, explain) => (Array.isArray(h) ? h : h ? [h] : [primaFrase(explain)]);
   const ch = (prompt, options, answer, explain, hints) => ({ type: 'choice', prompt, options, answer, explain, hints: lista(hints, explain) });
   const nu = (prompt, answer, explain, hints) => ({ type: 'number', prompt, answer, explain, hints: lista(hints, explain) });
+
+  // Ogni esercizio prende un id stabile: serve alla coda di ripasso e alla ripresa.
+  const unit = (def) => Object.assign({}, def, {
+    items: def.items.map((it, k) => Object.assign({}, it, { id: `${def.id}-${k}` })),
+  });
 
   // Mescola le opzioni e riallinea la risposta: le banche restano leggibili in scrittura.
   function mix(base) {
@@ -20,7 +26,8 @@ const ST = (() => {
     }
     return ex;
   }
-  const gen = (unit) => () => mix(R.pick(unit.items));
+  const gen = (u) => () => mix(R.pick(u.items));
+  const genItem = (u, it) => () => mix(it);
 
   // --------------------------------------------------------------- PRIMA ---
   const IT = {
@@ -32,7 +39,7 @@ const ST = (() => {
 
   const PRIMA = [
     {
-      id: 'p-sillabe', materia: 'Italiano', icon: '🔤', titolo: IT.sillabe,
+      id: 'p-sillabe', mid: 'ita', materia: 'Italiano', icon: '🔤', titolo: IT.sillabe,
       dal: 'registro 27/11', nota: 'Lettura e riconoscimento delle sillabe FA FE FI FO FU.',
       items: [
         ch('Quale sillaba senti all’inizio di FARFALLA?', ['FA', 'FE', 'FI', 'FO'], 0, 'FARFALLA comincia con FA: F-A-R.', 'Ascolta l’inizio: dopo la F, quale vocale c’è?'),
@@ -48,7 +55,7 @@ const ST = (() => {
       ],
     },
     {
-      id: 'p-amici', materia: 'Matematica', icon: '🔢', titolo: IT.amici,
+      id: 'p-amici', mid: 'mate', materia: 'Matematica', icon: '🔢', titolo: IT.amici,
       dal: 'registro 25-27/11', nota: 'Coppie che fanno 10, addizioni entro il 10, linea dei numeri.',
       items: [
         ch('Quanto fa 4 + 6?', ['9', '10', '11', '8'], 1, '4 e 6 sono amici del 10: insieme fanno 10.', 'Conta a partire da 4 con le dita.'),
@@ -64,7 +71,7 @@ const ST = (() => {
       ],
     },
     {
-      id: 'p-sensi', materia: 'Scienze', icon: '👁️', titolo: IT.sensi,
+      id: 'p-sensi', mid: 'sci', materia: 'Scienze', icon: '👁️', titolo: IT.sensi,
       dal: 'registro 27/11', nota: 'I cinque sensi e l’organo che li usa.',
       items: [
         ch('Con quale organo vediamo?', ['Gli occhi', 'Le orecchie', 'Il naso', 'La lingua'], 0, 'La vista si fa con gli occhi.', 'Pensa a cosa usi per guardare.'),
@@ -80,7 +87,7 @@ const ST = (() => {
       ],
     },
     {
-      id: 'p-giorni', materia: 'Storia', icon: '📅', titolo: IT.giorni,
+      id: 'p-giorni', mid: 'sto', materia: 'Storia', icon: '📅', titolo: IT.giorni,
       dal: 'registro 23/11', nota: 'I giorni della settimana: cosa è successo prima, cosa succederà.',
       items: [
         ch('Oggi è martedì. Che giorno era ieri?', ['domenica', 'lunedì', 'mercoledì', 'giovedì'], 1, 'Prima di martedì viene lunedì.', 'Indietro di un giorno da martedì.'),
@@ -93,6 +100,102 @@ const ST = (() => {
         ch('Quali giorni vengono prima del mercoledì?', ['lunedì e martedì', 'giovedì e venerdì', 'sabato e domenica', 'nessuno'], 0, 'Prima di mercoledì ci sono lunedì e martedì.', 'Guarda l’ordine della settimana: cosa viene prima di mercoledì?'),
         ch('Quali giorni sono nel fine settimana?', ['lunedì e martedì', 'mercoledì e giovedì', 'sabato e domenica', 'venerdì e lunedì'], 2, 'Il fine settimana è sabato e domenica.', 'Sono i due giorni senza scuola.'),
         ch('Che giorno viene subito dopo la domenica?', ['sabato', 'lunedì', 'venerdì', 'martedì'], 1, 'La settimana ricomincia: dopo domenica viene lunedì.', 'Dopo domenica la settimana ricomincia.'),
+      ],
+    },
+    {
+      id: 'p-vocali', mid: 'ita', materia: 'Italiano', icon: '🅰️', titolo: 'Le vocali e le lettere',
+      dal: 'registro 22/09-09/10', nota: 'Riconoscere le vocali, le lettere e i suoni iniziali delle parole.',
+      items: [
+        ch('Quale vocale senti all’inizio di ALBERO?', ['A', 'E', 'I', 'O'], 0, 'ALBERO comincia con la A.', 'Ascolta il primo suono: A.'),
+        ch('Quale vocale senti all’inizio di ELEFANTE?', ['A', 'E', 'U', 'O'], 1, 'ELEFANTE comincia con la E.', 'Il primo suono è E, come in ERBA.'),
+        ch('Quale vocale senti all’inizio di IMBUTO?', ['I', 'E', 'O', 'U'], 0, 'IMBUTO comincia con la I.', 'Il primo suono è I, come in ISOLA.'),
+        ch('Quale vocale senti all’inizio di ONDA?', ['A', 'U', 'O', 'E'], 2, 'ONDA comincia con la O.', 'Il primo suono è O, come in ORSO.'),
+        ch('Quale vocale senti all’inizio di UVA?', ['U', 'O', 'I', 'A'], 0, 'UVA comincia con la U.', 'Il primo suono è U, come in UOVO.'),
+        ch('Quante sono le vocali?', ['3', '4', '5', '6'], 2, 'Le vocali sono cinque: A, E, I, O, U.', 'Conta le vocali che conosci: A, E, I, O, U.'),
+        ch('Quale lettera NON è una vocale?', ['A', 'E', 'M', 'O'], 2, 'La M è una consonante.', 'Scorri le lettere: quale non si canta?'),
+        ch('Quale lettera manca in __LBERO per fare ALBERO?', ['A', 'E', 'I', 'O'], 0, 'ALBERO si scrive A-L-B-E-R-O: manca la A.', 'ALBERO: la prima lettera è una vocale, quale?'),
+        ch('Quale lettera manca in __LEFANTE per fare ELEFANTE?', ['A', 'E', 'I', 'U'], 1, 'ELEFANTE comincia con E.', 'ELEFANTE comincia con la stessa vocale di ERBA.'),
+        ch('Quale parola comincia con la stessa vocale di UVA?', ['ONDA', 'UOVO', 'ALBERO', 'ISOLA'], 1, 'UVA e UOVO cominciano entrambe con la U.', 'UVA comincia con la U: cerca l’altra parola con la U.'),
+      ],
+    },
+    {
+      id: 'p-confronti', mid: 'mate', materia: 'Matematica', icon: '⚖️', titolo: 'Maggiore, minore, uguale',
+      dal: 'registro 12-13/11', nota: 'Confrontare quantità e numeri con i segni >, < e =.',
+      items: [
+        ch('Quale segno metti tra 7 e 4?', ['>', '<', '=', '+'], 0, '7 è più grande di 4: si usa >.', 'Il numero più grande vuole il segno aperto verso di sé.'),
+        ch('Quale segno metti tra 3 e 3?', ['>', '<', '=', '−'], 2, '3 e 3 sono uguali: si usa =.', 'Se i due numeri sono uguali serve il segno =.'),
+        ch('Quale segno metti tra 2 e 9?', ['>', '<', '=', '+'], 1, '2 è più piccolo di 9: si usa <.', 'Il 2 è più piccolo del 9: il segno si apre verso il 9.'),
+        ch('5 è maggiore o minore di 8?', ['maggiore', 'minore', 'uguale', 'uguale a 10'], 1, '5 viene prima dell’8: è minore.', ['Sulla linea dei numeri il 5 sta a sinistra dell’8.']),
+        ch('Quale numero è il più grande?', ['4', '9', '2', '6'], 1, 'Il 9 è il più grande di tutti.', 'Guarda la cifra: il 9 è la più alta.'),
+        ch('Quale numero è il più piccolo?', ['7', '1', '5', '3'], 1, 'L’1 è il più piccolo di tutti.', 'L’1 è il primo numero della linea.'),
+        ch('Quale coppia ha i due numeri uguali?', ['4 e 4', '4 e 5', '3 e 4', '5 e 6'], 0, '4 e 4 sono uguali.', 'Cerco due numeri scritti uguali.'),
+        ch('Sulla linea dei numeri, il 6 sta a destra o a sinistra del 3?', ['a destra', 'a sinistra', 'sopra', 'sotto'], 0, 'I numeri crescono verso destra: il 6 sta a destra del 3.', 'I numeri crescono verso destra sulla linea.'),
+        ch('Quale numero viene subito dopo il 7?', ['6', '8', '9', '10'], 1, 'Dopo il 7 c’è l’8.', 'Avanti di uno dal 7.'),
+        ch('Quale gruppo ha più elementi?', ['🍎🍎', '🍎🍎🍎', '🍎', '🍎🍎🍎🍎'], 3, 'Quattro mele sono più di una, due e tre.', 'Conta le mele di ogni gruppo.'),
+      ],
+    },
+    {
+      id: 'p-corpo', mid: 'sci', materia: 'Scienze', icon: '🧍', titolo: 'Le parti del corpo',
+      dal: 'registro 23/09-25/09', nota: 'Nomi e funzioni delle parti del corpo.',
+      items: [
+        ch('Con quale parte del corpo afferri una matita?', ['la mano', 'il piede', 'il naso', 'il gomito'], 0, 'Si afferra con la mano.', 'Pensa a cosa usi per prendere le cose.'),
+        ch('Quante dita ha una mano?', ['3', '4', '5', '6'], 2, 'Una mano ha cinque dita.', 'Conta le dita di una mano tua.'),
+        ch('Con quale parte cammini?', ['i piedi', 'le mani', 'le orecchie', 'i gomiti'], 0, 'Si cammina con i piedi.', 'Per muoverti in piedi usi i piedi.'),
+        ch('Che cosa c’è sopra il collo?', ['la testa', 'il ginocchio', 'il piede', 'la mano'], 0, 'La testa sta sopra il collo.', 'Sopra il collo c’è la parte con occhi e bocca.'),
+        ch('Con quale parte pieghi il braccio?', ['il gomito', 'il polso', 'la spalla', 'il ginocchio'], 0, 'Pensa all’articolazione tra braccio e avambraccio.', 'Guarda il gomito, dove il braccio si piega.'),
+        ch('Con quale parte vedi?', ['gli occhi', 'le orecchie', 'il naso', 'la bocca'], 0, 'Si vede con gli occhi.', 'Per vedere servono gli occhi.'),
+        ch('Con quale parte ascolti?', ['le orecchie', 'gli occhi', 'i denti', 'le ginocchia'], 0, 'Si ascolta con le orecchie.', 'Le orecchie servono per ascoltare.'),
+        ch('Quante gambe ha una persona?', ['1', '2', '3', '4'], 1, 'Una persona ha due gambe.', 'Due, come i piedi.'),
+        ch('Con quale parte annusi?', ['il naso', 'la lingua', 'il mento', 'la fronte'], 0, 'Si annusa con il naso.', 'Gli odori arrivano dal naso.'),
+        ch('Con quale parte mastichi?', ['la bocca e i denti', 'il naso', 'le orecchie', 'i capelli'], 0, 'Si mastica con la bocca e i denti.', 'I denti stanno in bocca.'),
+      ],
+    },
+    {
+      id: 'p-primadopo', mid: 'sto', materia: 'Storia', icon: '⏳', titolo: 'Prima, dopo, infine',
+      dal: 'registro 25/09-30/10', nota: 'Ordinare le azioni nel tempo: prima, dopo, infine.',
+      items: [
+        ch('Per vestirti, cosa metti prima?', ['i calzini', 'le scarpe', 'la giacca', 'lo zaino'], 0, 'I calzini vengono prima delle scarpe.', 'Calzini e scarpe: cosa va a contatto col piede?'),
+        ch('Per disegnare, cosa prendi prima?', ['il foglio', 'il colore', 'il temperino', 'la gomma'], 0, 'Prima serve il foglio, poi il colore.', 'Senza foglio dove disegni?'),
+        ch('La mattina viene prima o dopo la sera?', ['prima', 'dopo', 'nello stesso momento', 'mai'], 0, 'La mattina viene prima della sera.', 'La giornata comincia la mattina.'),
+        ch('A scuola, cosa viene dopo il pranzo?', ['la ricreazione', 'l’ingresso', 'la sveglia', 'la nanna'], 0, 'In mensa si pranza, poi si fa la ricreazione.', 'Dopo il pranzo si gioca un po’.'),
+        ch('Prima di dormire ci si lava i denti. Cosa viene dopo?', ['dormire', 'giocare', 'mangiare', 'vestirsi'], 0, 'Dopo i denti si va a dormire.', 'Dopo i denti si va a letto.'),
+        ch('La cena viene prima o dopo il sonno?', ['prima', 'dopo', 'mai', 'insieme'], 0, 'Prima si cena, poi si dorme.', 'Prima si mangia, poi si dorme.'),
+        ch('Nel calendario, ieri viene prima o dopo oggi?', ['prima', 'dopo', 'nello stesso momento', 'mai'], 0, 'Ieri è già passato: viene prima.', 'Ieri è già passato.'),
+        ch('Se la storia è: mi alzo, faccio colazione, vado a scuola, che cosa viene per primo?', ['mi alzo', 'la colazione', 'la scuola', 'il ritorno'], 0, 'Ci si alza prima di tutto.', 'Guarda l’ordine: alzarsi, colazione, scuola.'),
+        ch('In una fila, chi sta per ultimo?', ['l’ultimo della fila', 'il primo della fila', 'il secondo', 'nessuno'], 0, '«Infine» vuol dire per ultimo.', '«Infine» vuol dire alla fine della fila.'),
+        ch('Riordinare una storia serve a…', ['capire l’ordine degli avvenimenti', 'scegliere i colori', 'contare le parole', 'disegnare meglio'], 0, 'Pensare all’ordine aiuta a raccontare bene.', 'Pensa a cosa serve mettere le cose in ordine.'),
+      ],
+    },
+    {
+      id: 'p-topologici', mid: 'geo', materia: 'Geografia', icon: '🧭', titolo: 'Sopra, sotto, destra e sinistra',
+      dal: 'registro 16/09-14/10', nota: 'Indicatori di posizione: sopra, sotto, davanti, dietro, destra, sinistra.',
+      items: [
+        ch('Il cielo è sopra o sotto la testa?', ['sopra', 'sotto', 'davanti', 'dietro'], 0, 'Il cielo sta sopra di noi.', 'Il cielo è in alto.'),
+        ch('I piedi sono sopra o sotto le ginocchia?', ['sotto', 'sopra', 'davanti', 'dietro'], 0, 'I piedi stanno sotto le ginocchia.', 'Ginocchia sopra, piedi sotto.'),
+        ch('Se la palla è posata sul tavolo, dov’è la palla?', ['sopra il tavolo', 'sotto il tavolo', 'dietro il tavolo', 'dentro il tavolo'], 0, 'Posata sul tavolo vuol dire sopra.', '«Sul» vuol dire appoggiata sopra.'),
+        ch('Dove nuota il pesce?', ['nell’acqua', 'sopra l’acqua', 'dietro l’acqua', 'accanto al cielo'], 0, 'Il pesce sta dentro l’acqua.', 'Il pesce vive dentro l’acqua.'),
+        ch('Dove vola l’uccello?', ['sopra gli alberi', 'sotto gli alberi', 'dentro gli alberi', 'dietro la terra'], 0, 'Gli uccelli volano in alto.', 'Gli uccelli stanno in alto.'),
+        ch('Dove sta il tappeto?', ['sotto i piedi', 'sopra la testa', 'dietro la schiena', 'dentro la tasca'], 0, 'Il tappeto sta sotto i piedi.', 'Il tappeto si calpesta: sta sotto.'),
+        ch('La punta sta davanti o dietro alla matita?', ['davanti', 'dietro', 'sotto', 'sopra'], 0, 'La punta è davanti, dove si scrive.', 'La punta è la parte davanti della matita.'),
+        ch('Dove sta il sole?', ['in alto nel cielo', 'sotto la terra', 'dentro il mare', 'dietro la luna'], 0, 'Il sole è in alto nel cielo.', 'Il sole sta in alto.'),
+        ch('Se sei davanti alla porta, dove hai la porta?', ['davanti', 'dietro', 'sopra', 'sotto'], 0, 'Chi è davanti alla porta ha la porta davanti.', '«Davanti alla porta»: la porta è davanti a te.'),
+        ch('La coda è davanti o dietro al cane?', ['dietro', 'davanti', 'sopra', 'sotto'], 0, 'La coda sta dietro al cane.', 'La coda sta dalla parte opposta alla testa.'),
+      ],
+    },
+    {
+      id: 'p-inglese', mid: 'ing', materia: 'Inglese', icon: '🇬🇧', titolo: 'Saluti e colori',
+      dal: 'registro 24/09-12/11', nota: 'Saluti, cortesie e colori in inglese (con la pronuncia letta ad alta voce).',
+      items: [
+        ch('Come si dice «ciao» in inglese?', ['Hello', 'Grazie', 'Scusa', 'Prego'], 0, 'Hello vuol dire ciao.', 'Marco è un maschio: he.'),
+        ch('Come si dice «grazie» in inglese?', ['Thank you', 'Hello', 'Please', 'Goodbye'], 0, 'Thank you vuol dire grazie.', 'Sono due persone: they.'),
+        ch('What colour is the sky?', ['Blue', 'Red', 'Green', 'Black'], 0, 'Il cielo è blu: blue.', 'Chi parla di sé dice I.'),
+        ch('What colour is the grass?', ['Green', 'Pink', 'White', 'Brown'], 0, 'L’erba è verde: green.', '«Loro sono»: they are.'),
+        ch('Come si dice «rosso»?', ['Red', 'Blue', 'Yellow', 'Grey'], 0, 'Red vuol dire rosso.', 'È la stagione delle foglie che cadono.'),
+        ch('Come si dice «giallo»?', ['Yellow', 'Purple', 'Orange', 'Green'], 0, 'Yellow vuol dire giallo.', 'È la stagione del freddo e della neve.'),
+        ch('«Good morning» vuol dire…', ['buongiorno', 'buonanotte', 'arrivederci', 'per favore'], 0, 'Good morning si dice al mattino: buongiorno.', 'La domanda chiede la stagione: summer, winter…'),
+        ch('«Good night» vuol dire…', ['buonanotte', 'buongiorno', 'ciao', 'grazie'], 0, 'Good night si dice la sera: buonanotte.', 'Dopo l’estate arriva la stagione delle foglie.'),
+        ch('Che colore è «white»?', ['bianco', 'nero', 'rosso', 'verde'], 0, 'White vuol dire bianco.', '«Freddo» vuol dire in inverno.'),
+        ch('«Bye bye» vuol dire…', ['arrivederci', 'buongiorno', 'grazie', 'scusa'], 0, 'Bye bye si dice quando si va via: arrivederci.', 'Per gli animali si usa it.'),
       ],
     },
   ];
@@ -108,8 +211,9 @@ const ST = (() => {
 
   const QUARTA = [
     {
-      id: 'b-frazioni', materia: 'Matematica', icon: '➗', titolo: B.frazioni,
+      id: 'b-frazioni', mid: 'mate', materia: 'Matematica', icon: '➗', titolo: B.frazioni,
       dal: 'registro 26-27/11', nota: 'Frazioni complementari, equivalenti, proprie, improprie e apparenti.',
+      pagina: '58-64',
       items: [
         ch('Quand’è che una frazione è propria?', ['Il numeratore è minore del denominatore', 'Il numeratore è maggiore', 'I due numeri sono uguali', 'Il denominatore è 1'], 0, 'In una frazione propria il numeratore è più piccolo del denominatore: vale meno di 1.', 'Una frazione propria vale meno di 1.'),
         ch('La frazione 7/3 come si chiama?', ['propria', 'impropria', 'apparente', 'intera'], 1, '7 è maggiore di 3, quindi vale più di 1: è impropria.', 'Confronta 7 e 3: vale più o meno di 1?'),
@@ -125,7 +229,7 @@ const ST = (() => {
       ],
     },
     {
-      id: 'b-possessivi', materia: 'Italiano', icon: '📝', titolo: B.possessivi,
+      id: 'b-possessivi', mid: 'ita', materia: 'Italiano', icon: '📝', titolo: B.possessivi,
       dal: 'registro 26/11', nota: 'Aggettivi possessivi: forma, concordanza, uso corretto.',
       items: [
         ch('Quale di queste parole è un aggettivo possessivo?', ['mio', 'bello', 'questo', 'grande'], 0, '«Mio» dice a chi appartiene la cosa: è possessivo.', 'Il possessivo dice a chi appartiene una cosa.'),
@@ -142,8 +246,9 @@ const ST = (() => {
       ],
     },
     {
-      id: 'b-sumeri', materia: 'Storia', icon: '🏺', titolo: B.sumeri,
+      id: 'b-sumeri', mid: 'sto', materia: 'Storia', icon: '🏺', titolo: B.sumeri,
       dal: 'registro 25/11', nota: 'I Sumeri: territorio, città-stato, scrittura, religione.',
+      pagina: '16-28',
       items: [
         ch('In quale territorio si stabilirono i Sumeri?', ['Valle del Nilo', 'Mesopotamia, tra Tigri ed Eufrate', 'Penisola italica', 'Valle dell’Indo'], 1, 'I Sumeri vissero in Mesopotamia, la terra «tra i fiumi».', 'Mesopotamia vuol dire «tra i fiumi».'),
         ch('Che cos’erano le città-stato sumere?', ['Villaggi senza difese', 'Città con mura, leggi e un proprio re', 'Accampamenti nomadi', 'Templi isolati'], 1, 'Ogni città-stato era indipendente, con mura, leggi e un re.', 'Ognuna aveva le sue mura e il suo re.'),
@@ -159,8 +264,9 @@ const ST = (() => {
       ],
     },
     {
-      id: 'b-acqua', materia: 'Scienze', icon: '💧', titolo: B.acqua,
+      id: 'b-acqua', mid: 'sci', materia: 'Scienze', icon: '💧', titolo: B.acqua,
       dal: 'registro 16-23/11', nota: 'Proprietà dell’acqua e ciclo dell’acqua.',
+      pagina: '24-28',
       items: [
         ch('Quali sono i tre stati dell’acqua?', ['solido, liquido, aeriforme', 'caldo, freddo, tiepido', 'dolce, salata, sporca', 'pioggia, neve, ghiaccio'], 0, 'L’acqua può essere solida, liquida o aeriforme.', 'Solido, liquido, aeriforme.'),
         ch('Come si chiama il passaggio da liquido ad aeriforme?', ['fusione', 'evaporazione', 'condensazione', 'solidificazione'], 1, 'Scaldandosi, l’acqua evapora e diventa vapore.', 'Da liquido a vapore: è l’evaporazione.'),
@@ -177,8 +283,9 @@ const ST = (() => {
       ],
     },
     {
-      id: 'b-reticolo', materia: 'Geografia', icon: '🧭', titolo: B.reticolo,
+      id: 'b-reticolo', mid: 'geo', materia: 'Geografia', icon: '🧭', titolo: B.reticolo,
       dal: 'registro 24-25/11', nota: 'Reticolo geografico, meridiani, paralleli, orientamento.',
+      pagina: '18',
       items: [
         ch('Che cosa sono i paralleli?', ['Linee orizzontali immaginarie', 'Linee verticali immaginarie', 'Fiumi dell’Equatore', 'Confini degli Stati'], 0, 'I paralleli sono linee orizzontali immaginarie, parallele all’Equatore.', 'Sono orizzontali, come l’Equatore.'),
         ch('Che cosa sono i meridiani?', ['Linee orizzontali', 'Linee verticali che uniscono i Poli', 'Cerchi dell’Equatore', 'Misure del tempo'], 1, 'I meridiani vanno da un Polo all’altro.', 'Vanno da un Polo all’altro.'),
@@ -193,9 +300,133 @@ const ST = (() => {
         ch('La legenda di una carta serve a…', ['capire il significato dei simboli', 'misurare le distanze', 'trovare i meridiani', 'orientarsi col Sole'], 0, 'La legenda spiega cosa significano i simboli usati.', 'Spiega il significato dei simboli.'),
       ],
     },
+    {
+      id: 'b-ortografia', mid: 'ita', materia: 'Italiano', icon: '✏️', titolo: 'CU, QU, CQU, GLI e GN',
+      dal: 'registro 05-08/10', nota: 'Particolarità ortografiche: CU/QU/CQU, digrammi GLI e GN.',
+      items: [
+        ch('Quale grafia è giusta per SCUOLA?', ['scuola', 'squola', 'scquola', 'skuola'], 0, 'Si scrive SCUOLA con CU, come CUORE.', 'CU come in CUORE: cerca la grafia con CU.'),
+        ch('Quale grafia è giusta per ACQUA?', ['acqua', 'acua', 'aqua', 'acquua'], 0, 'ACQUA vuole CQU: è la grafia corretta.', 'ACQUA vuole la doppia C.'),
+        ch('In quale parola si usa CQU?', ['acqua', 'quadro', 'cuore', 'scudo'], 0, 'ACQUA è l’unica con CQU.', 'Solo una parola ha CQU: pensa a quella da bere.'),
+        ch('Quale parola contiene GN?', ['gnomo', 'globo', 'lume', 'nido'], 0, 'GNOMO ha il digramma GN.', 'Cerca il digramma GN, come in GNOMO.'),
+        ch('Quale parola contiene GLI?', ['aglio', 'angolo', 'ago', 'gola'], 0, 'AGLIO ha il digramma GLI.', 'Cerca il digramma GLI, come in AGLIO.'),
+        ch('Quale parola NON contiene GN?', ['ragno', 'gnomo', 'bagno', 'globo'], 3, 'GLOBO ha GL, non GN.', 'Tre parole hanno GN, una no.'),
+        ch('Quale parola NON contiene CU?', ['cuore', 'scuola', 'quaderno', 'cubo'], 2, 'QUADERNO ha QU, non CU.', 'Tre parole hanno CU, una ha QU.'),
+        ch('Scegli la grafia giusta: «il ___ » (dove ci si lava).', ['bagno', 'bagnio', 'bagnio con la doppia', 'bagno con la gli'], 0, 'Si scrive BAGNO: la I non si pronuncia ma serve.', 'BAGNO: la I non si sente ma ci vuole.'),
+        ch('Completa: a__a (da bere).', ['cqu', 'cu', 'qu', 'cq'], 0, 'ACQUA vuole CQU, con la doppia C.', 'ACQUA: due C.'),
+        ch('Completa: fo__ (della pianta).', ['glie', 'gli', 'lie', 'gl'], 0, 'FOGLIE: dopo GLI va la E, la I non si pronuncia.', 'FOGLIE: GLI più E, e la I non si sente.'),
+      ],
+    },
+    {
+      id: 'b-migliaia', mid: 'mate', materia: 'Matematica', icon: '🔢', titolo: 'Il periodo delle migliaia',
+      dal: 'registro 29/09-01/10', nota: 'Lettura, scrittura e valore posizionale dei numeri oltre il mille.',
+      pagina: '16-18',
+      items: [
+        ch('Che cosa separa le migliaia dalle unità?', ['un punto', 'una virgola', 'uno spazio', 'nulla'], 0, 'Il punto separa i periodi: 12.345.', 'Nel numero 12.345 c’è un segno che divide i gruppi.'),
+        nu('Quante unità di migliaia ci sono in 12.345?', 12, 'Il periodo delle migliaia è 12: le migliaia sono 12.', ['Guarda il gruppo prima del punto.']),
+        nu('Qual è il valore del 3 in 3.400?', 3000, 'Il 3 è nel posto delle migliaia: vale 3.000.', ['Il posto dice il valore: qui il 3 sono migliaia.']),
+        nu('Scrivi in cifre: quattromiladue.', 4002, 'Quattromila + due = 4.002.', ['Migliaia 4, unità 2, e il posto delle centinaia resta vuoto.']),
+        ch('Quale numero è maggiore: 9.999 o 10.000?', ['10.000', '9.999', 'sono uguali', 'non si può sapere'], 0, '10.000 ha una cifra in più: è maggiore.', 'Conta le cifre: 10.000 ne ha una in più.'),
+        nu('Scrivi in cifre: ventimila.', 20000, 'Ventimila = 20.000.', ['Venti migliaia, con tre zeri dopo.']),
+        nu('In 45.000, quante migliaia ci sono?', 45, 'Il periodo delle migliaia è 45.', ['Leggi solo il gruppo prima del punto.']),
+        ch('Quale numero viene subito dopo 9.999?', ['10.000', '9.998', '9.999', '100.000'], 0, 'Dopo 9.999 si passa al periodo successivo: 10.000.', 'Dopo il 9.999 finisce il periodo delle migliaia.'),
+        nu('Scomponi 5.207: quante migliaia?', 5, '5.207 ha 5 migliaia, 2 centinaia, 0 decine, 7 unità.', ['Le migliaia sono la prima cifra a sinistra.']),
+        ch('Come si legge 12.345?', ['dodicimilatrecentoquarantacinque', 'dodicitremilaquarantacinque', 'centoventitremilaquarantacinque', 'dodicimilatrequarantacinque'], 0, 'Prima le migliaia (dodicimila), poi centinaia e decine.', 'Prima le migliaia, poi il resto.'),
+      ],
+    },
+    {
+      id: 'b-fonti', mid: 'sto', materia: 'Storia', icon: '📜', titolo: 'Le fonti storiche',
+      dal: 'registro 30/09', nota: 'Fonti scritte, materiali, orali e iconografiche; il lavoro dello storico.',
+      pagina: '8',
+      items: [
+        ch('Che cos’è una fonte storica?', ['tutto ciò che ci informa sul passato', 'un racconto inventato', 'un oggetto moderno', 'un’opinione'], 0, 'Fonte è ogni traccia che aiuta a conoscere il passato.', 'Fonte è tutto ciò che lascia una traccia del passato.'),
+        ch('Qual è una fonte scritta?', ['una lettera antica', 'un vaso', 'una fotografia', 'un fossile'], 0, 'La lettera è scritta: è una fonte scritta.', 'Scritta vuol dire con parole scritte.'),
+        ch('Qual è una fonte materiale?', ['un elmo', 'un diario', 'una leggenda', 'una cronaca'], 0, 'L’elmo è un oggetto: è fonte materiale.', 'Materiale vuol dire un oggetto.'),
+        ch('Che cosa sono le fonti orali?', ['racconti e leggende tramandati a voce', 'gli scritti dei notai', 'gli attrezzi agricoli', 'le fotografie'], 0, 'Le fonti orali si trasmettono parlando.', 'Orale vuol dire a voce.'),
+        ch('Che cosa sono le fonti iconografiche?', ['immagini e disegni', 'testi scritti', 'strumenti di lavoro', 'canti popolari'], 0, 'Le immagini sono fonti iconografiche.', 'Iconografica viene da «immagine».'),
+        ch('Che cosa fa lo storico con le fonti?', ['le cerca, le studia e le confronta', 'le inventa', 'le vende', 'le dimentica'], 0, 'Lo storico raccoglie e confronta le fonti.', 'Lo storico non inventa: cerca, studia, confronta.'),
+        ch('Un fossile è una fonte…', ['materiale', 'scritta', 'orale', 'iconografica'], 0, 'Il fossile è un resto materiale.', 'Il fossile è un resto, quindi materiale.'),
+        ch('Perché lo storico confronta più fonti?', ['per controllare che dicano lo stesso', 'per scrivere più veloce', 'per fare collezione', 'perché è obbligatorio'], 0, 'Il confronto rende più attendibile la ricostruzione.', 'Due fonti che dicono lo stesso rendono più sicura la ricostruzione.'),
+        ch('Una fonte falsa si chiama…', ['falso storico', 'fonte orale', 'fonte scritta', 'documento'], 0, 'Quando è inventata si parla di falso storico.', 'Quando un documento è inventato si chiama falso.'),
+        ch('Datare una fonte vuol dire…', ['stabilire a che periodo appartiene', 'darle un nome', 'colorarla', 'copiarla'], 0, 'La data colloca la fonte nel tempo.', 'Datare vuol dire collocare nel tempo.'),
+      ],
+    },
+    {
+      id: 'b-stati', mid: 'sci', materia: 'Scienze', icon: '🧊', titolo: 'Gli stati della materia',
+      dal: 'registro 12/10', nota: 'Solido, liquido, aeriforme e i passaggi di stato.',
+      pagina: '18',
+      items: [
+        ch('Un solido ha forma…', ['propria', 'del recipiente', 'che riempie lo spazio', 'senza forma'], 0, 'Un solido tiene la propria forma.', 'Il solido non cambia forma da solo.'),
+        ch('Un liquido prende la forma…', ['del recipiente', 'che vuole', 'della sua molecola', 'del solido vicino'], 0, 'Il liquido prende la forma del recipiente.', 'Il liquido si adatta al contenitore.'),
+        ch('Un aeriforme…', ['riempie tutto lo spazio disponibile', 'resta sul fondo', 'ha forma propria', 'non è materia'], 0, 'Il gas si espande e occupa lo spazio.', 'Il gas occupa tutto lo spazio.'),
+        ch('Il ghiaccio è materia…', ['solida', 'liquida', 'aeriforme', 'luminosa'], 0, 'Il ghiaccio è acqua allo stato solido.', 'Il ghiaccio è acqua dura.'),
+        ch('Il vapore acqueo è…', ['aeriforme', 'liquido', 'solido', 'solido e liquido'], 0, 'Il vapore è acqua aeriforme.', 'Il vapore è come l’aria.'),
+        ch('Come si chiama il passaggio da solido a liquido?', ['fusione', 'solidificazione', 'evaporazione', 'condensazione'], 0, 'Il ghiaccio che si scioglie fonde.', 'Il ghiaccio che si scioglie: è la fusione.'),
+        ch('Come si chiama il passaggio da liquido a solido?', ['solidificazione', 'fusione', 'ebollizione', 'condensazione'], 0, 'L’acqua che gela solidifica.', 'L’acqua che gela: è la solidificazione.'),
+        ch('Le molecole di un solido sono…', ['vicine e ordinate', 'lontane e disordinate', 'in fuga', 'assenti'], 0, 'Nel solido le molecole sono legate tra loro.', 'Nel solido le molecole stanno strette.'),
+        ch('Riscaldando molto un solido…', ['fonde', 'solidifica', 'condensa', 'sparisce'], 0, 'Il calore fa fondere i solidi.', 'Il calore fa sciogliere.'),
+        ch('Che cosa rende l’acqua una sostanza particolare?', ['si trova nei tre stati', 'non ha molecole', 'non congela mai', 'non evapora mai'], 0, 'L’acqua è l’unica sostanza comune presente nei tre stati.', 'Pensa a quante volte hai visto l’acqua in forme diverse.'),
+      ],
+    },
+    {
+      id: 'b-orientamento', mid: 'geo', materia: 'Geografia', icon: '🧭', titolo: 'Orientarsi: punti cardinali e bussola',
+      dal: 'registro 13/10', nota: 'Punti cardinali, bussola, orientamento con il Sole e le stelle.',
+      pagina: '10-11',
+      items: [
+        ch('Quali sono i punti cardinali?', ['Nord, Sud, Est, Ovest', 'alto, basso, destra, sinistra', 'mare, monte, piano, valle', 'caldo, freddo, secco, umido'], 0, 'I punti cardinali sono quattro: N, S, E, O.', 'Sono quattro, in croce.'),
+        ch('La bussola indica sempre…', ['il Nord', 'il Sud', 'l’Est', 'il cammino più corto'], 0, 'L’ago calamitato della bussola punta al Nord.', 'L’ago calamitato cerca sempre lo stesso punto.'),
+        ch('Se guardi a Nord, dove hai l’Est?', ['alla tua destra', 'alla tua sinistra', 'dietro', 'sopra la testa'], 0, 'Con il Nord davanti, l’Est è a destra.', 'Con il Nord davanti, la destra è l’Est.'),
+        ch('Il Sole sorge…', ['a Est', 'a Ovest', 'a Nord', 'a Sud'], 0, 'Il Sole sorge a Est.', 'Il Sole nasce a Est.'),
+        ch('Il Sole tramonta…', ['a Ovest', 'a Est', 'a Nord', 'a Sud'], 0, 'Il Sole tramonta a Ovest.', 'Il Sole muore a Ovest.'),
+        ch('Perché l’ago della bussola punta al Nord?', ['è calamitato e segue il campo magnetico terrestre', 'è dipinto', 'è attirato dal Sole', 'è pesante'], 0, 'La calamita si allinea al campo magnetico della Terra.', 'L’ago segue il magnetismo della Terra.'),
+        ch('Orientarsi vuol dire…', ['capire dove ci si trova e in che direzione andare', 'camminare veloci', 'disegnare una carta', 'misurare la pioggia'], 0, 'Orientarsi serve a trovare la direzione.', 'Orientarsi serve a sapere dove andare.'),
+        ch('Di notte ci si orienta con…', ['la Stella Polare', 'la luna piena', 'le nuvole', 'il rumore del mare'], 0, 'La Stella Polare indica il Nord.', 'La stella che indica il Nord si chiama Polare.'),
+        ch('Qual è il punto cardinale opposto al Sud?', ['Nord', 'Est', 'Ovest', 'Sud-est'], 0, 'Il punto opposto al Sud è il Nord.', 'Guarda i punti opposti della rosa dei venti.'),
+        ch('Perché la bussola sbaglia vicino a una calamita?', ['perché il magnete la devia', 'perché si scalda', 'perché si bagna', 'perché si spegne'], 0, 'Un altro magnete sposta l’ago.', 'Due calamite si disturbano.'),
+      ],
+    },
+    {
+      id: 'b-inglese', mid: 'ing', materia: 'Inglese', icon: '🇬🇧', titolo: 'Pronomi soggetto e stagioni',
+      dal: 'registro 08/10-15/10', nota: 'Pronomi personali soggetto, stagioni e mesi.',
+      items: [
+        ch('Quale pronome sostituisce «Marco»?', ['He', 'She', 'They', 'It'], 0, 'Per un maschio si usa HE.', 'Per un maschio: he.'),
+        ch('Quale pronome sostituisce «Anna e Sara»?', ['They', 'He', 'She', 'It'], 0, 'Due persone: THEY.', 'Due persone: they.'),
+        ch('Quale pronome usi parlando di te?', ['I', 'You', 'He', 'We'], 0, 'Chi parla di sé usa I.', 'Chi parla di sé dice I.'),
+        ch('Completa: ___ are my friends.', ['They', 'He', 'It', 'I'], 0, '«Loro sono»: They are.', 'Loro sono my friends.'),
+        ch('Come si dice «autunno»?', ['Autumn', 'Summer', 'Spring', 'Winter'], 0, 'Autumn vuol dire autunno.', 'La stagione delle foglie: autumn.'),
+        ch('Come si dice «inverno»?', ['Winter', 'Autumn', 'Spring', 'Summer'], 0, 'Winter vuol dire inverno.', 'La stagione del freddo: winter.'),
+        ch('A «What’s your favourite season?» si risponde con…', ['una stagione', 'un numero', 'un colore', 'un nome'], 0, 'La domanda chiede la stagione preferita.', 'La domanda chiede una stagione.'),
+        ch('Quale stagione viene dopo l’estate?', ['Autumn', 'Spring', 'Winter', 'Summer'], 0, 'Dopo Summer viene Autumn.', 'Dopo summer arriva autumn.'),
+        ch('«It’s cold in…»', ['winter', 'summer', 'July', 'August'], 0, 'In inverno fa freddo: winter.', '«Freddo» vuol dire d’inverno: winter.'),
+        ch('Quale pronome sostituisce «the dog»?', ['It', 'He', 'She', 'They'], 0, 'Per un animale o una cosa si usa IT.', 'Animale o cosa: it.'),
+      ],
+    },
+    {
+      id: 'b-vestiti', mid: 'ing', materia: 'Inglese', icon: '👕', titolo: 'Gli indumenti e le domande',
+      dal: 'registro 01/10', nota: 'Lessico degli indumenti e domande su provenienza e vestiti.',
+      items: [
+        ch('Come si dice «maglietta»?', ['T-shirt', 'Hat', 'Shoes', 'Socks'], 0, 'T-shirt vuol dire maglietta.', 'Si dice T-shirt, come la forma della maglietta.'),
+        ch('Come si dice «pantaloni»?', ['Trousers', 'Jacket', 'Hat', 'Socks'], 0, 'Trousers vuol dire pantaloni.', 'Trousers: si indossano sulle gambe.'),
+        ch('A «What are you wearing?» si risponde con…', ['un indumento', 'un colore solo', 'un numero', 'un giorno'], 0, 'La domanda chiede cosa indossi.', 'Wearing viene da «to wear»: indossare.'),
+        ch('Come si dice «scarpe»?', ['Shoes', 'Hat', 'Socks', 'Trousers'], 0, 'Shoes vuol dire scarpe.', 'Le metti ai piedi: shoes.'),
+        ch('Quale domanda chiede che cosa indossi?', ['What are you wearing?', 'Where are you from?', 'How old are you?', 'What colour is it?'], 0, 'What are you wearing = che cosa indossi.', 'Cerca la parola wearing.'),
+        ch('Come si dice «cappello»?', ['Hat', 'Jacket', 'Shoes', 'Socks'], 0, 'Hat vuol dire cappello.', 'Si mette in testa: hat.'),
+        ch('Come si dice «giacca»?', ['Jacket', 'Trousers', 'Hat', 'Socks'], 0, 'Jacket vuol dire giacca.', 'Si indossa sopra: jacket.'),
+        ch('A «Where are you from?» si risponde con…', ['un paese o una città', 'un indumento', 'un numero', 'un colore'], 0, 'La domanda chiede da dove vieni.', 'From vuol dire «da».'),
+        ch('Come si dice «calze»?', ['Socks', 'Shoes', 'Hat', 'Jacket'], 0, 'Socks vuol dire calze.', 'Si mettono ai piedi, sotto le scarpe.'),
+        ch('Completa: I ___ wearing a jumper.', ['am', 'is', 'are', 'be'], 0, 'Con I si usa AM: I am wearing.', 'Con «I» il verbo essere è sempre am.'),
+      ],
+    },
   ];
 
-  const CLASSI = { prima: PRIMA, quarta: QUARTA };
+  const CLASSI = { prima: PRIMA.map(unit), quarta: QUARTA.map(unit) };
+  const MATERIE = [
+    { id: 'ita', nome: 'Italiano', icon: '📝' },
+    { id: 'mate', nome: 'Matematica', icon: '➗' },
+    { id: 'sto', nome: 'Storia', icon: '🏺' },
+    { id: 'sci', nome: 'Scienze', icon: '💧' },
+    { id: 'geo', nome: 'Geografia', icon: '🧭' },
+    { id: 'ing', nome: 'Inglese', icon: '🇬🇧' },
+  ];
 
   // Catalogo per la classe: unità pronte con generatore.
   function units(grade) {
@@ -204,20 +435,63 @@ const ST = (() => {
   function unitById(grade, id) {
     return units(grade).find((u) => u.id === id);
   }
+  // Materie che hanno almeno due unità: solo queste possono avere un compito di capitolo.
+  function materie(grade) {
+    return MATERIE.map((m) => Object.assign({}, m, { units: units(grade).filter((u) => u.mid === m.id) }))
+      .filter((m) => m.units.length >= 2);
+  }
+  const itemById = (u, id) => u.items.find((x) => x.id === id);
 
   // Verifica: 8 esercizi distinti della stessa unità, mescolati.
   const VERIFICA_LEN = 8;
+  const CAPITOLO_LEN = 10;
   function verificaList(unit) {
     const items = R.shuffle(unit.items).slice(0, Math.min(VERIFICA_LEN, unit.items.length));
     return items.map((it, k) => ({
-      id: `${unit.id}-v${k}`, name: unit.titolo, icon: unit.icon, unit,
-      gen: () => mix(it),
+      id: `${unit.id}-v${k}`, name: unit.titolo, icon: unit.icon, unit, item: it,
+      gen: genItem(unit, it),
     }));
   }
   function ripassaList(unit, n) {
     return R.range(n || 6).map(() => ({ id: unit.id, name: unit.titolo, icon: unit.icon, unit, gen: gen(unit) }));
   }
+  // Compito di fine capitolo: esercizi da più unità della stessa materia.
+  function capitoloList(grade, mid) {
+    const pool = [];
+    for (const u of units(grade).filter((x) => x.mid === mid)) for (const it of u.items) pool.push({ u, it });
+    return R.shuffle(pool).slice(0, CAPITOLO_LEN).map(({ u, it }, k) => ({
+      id: `${mid}-c${k}`, name: u.titolo, icon: u.icon, unit: u, item: it, gen: genItem(u, it),
+    }));
+  }
   const voto = (ok, tot) => Math.round((ok / tot) * 9) + 1;
 
-  return { units, unitById, verificaList, ripassaList, VERIFICA_LEN, voto };
+  // ---- ripasso dilazionato: un errore torna dopo 1, poi 3, poi 7 giorni ----
+  const GIORNI = [1, 3, 7];
+  const iso = (d) => d.toISOString().slice(0, 10);
+  const oggi = () => iso(new Date());
+
+  function due(store) {
+    const out = [];
+    for (const [uid, rec] of Object.entries(store || {})) {
+      const later = rec.later || {};
+      for (const [iid, s] of Object.entries(later)) if (s.d <= oggi()) out.push({ unitId: uid, itemId: iid, stage: s.s });
+    }
+    return out;
+  }
+  // ok → si passa alla scadenza successiva; sbagliato di nuovo → si riparte da domani.
+  function mark(store, unitId, itemId, ok) {
+    const rec = (store[unitId] = store[unitId] || { n: 0, best: 0, last: 0 });
+    rec.later = rec.later || {};
+    if (!ok) { rec.later[itemId] = { s: 0, d: iso(new Date(Date.now() + 86400000)) }; return; }
+    const prev = rec.later[itemId];
+    if (!prev) return;
+    const next = prev.s + 1;
+    if (next >= GIORNI.length) { delete rec.later[itemId]; return; }
+    rec.later[itemId] = { s: next, d: iso(new Date(Date.now() + GIORNI[next] * 86400000)) };
+  }
+
+  return {
+    units, unitById, materie, itemById, verificaList, ripassaList, capitoloList,
+    VERIFICA_LEN, CAPITOLO_LEN, voto, due, mark, oggi, MATERIE,
+  };
 })();

@@ -159,45 +159,133 @@
     const kid = kidById(id);
     S = null; setTheme(kid.theme); syncFx(id);
     const units = ST.units(kid.grade);
+    const store = studioState(id);
+    const due = ST.due(store);
+    const caps = ST.materie(kid.grade);
+    const laterOf = (u) => Object.keys((store[u.id] && store[u.id].later) || {}).filter((iid) => {
+      const s = store[u.id].later[iid]; return s.d <= ST.oggi();
+    }).length;
     app.innerHTML = `
       <div class="bar"><button class="back" aria-label="Indietro">←</button><h2>📚 Studio · ${esc(kid.name)}</h2></div>
       <p class="note">Gli esercizi seguono <b>quello che la classe sta facendo</b>, preso dal registro.
         «Ripassa» ti dà gli aiutini, «Verifica» ti mette un voto alla fine su ${ST.VERIFICA_LEN} esercizi.</p>
-      ${units.length ? `<div class="units">${units.map((u) => {
+      ${due.length ? `<button class="big-start studio due" id="due">⏰ Da ripassare oggi <small>${due.length} esercizi già sbagliati, uno alla volta</small></button>` : ''}
+      ${units.length ? `<h3 class="section">Compiti di fine capitolo</h3>
+        <div class="units">${caps.map((m) => `<button class="unit-card cap" data-mid="${m.id}">
+          <span class="unit-top">${m.icon} ${esc(m.nome)}</span>
+          <span class="unit-title">Compito di capitolo</span>
+          <span class="unit-meta">${ST.CAPITOLO_LEN} esercizi su ${m.units.length} argomenti · con voto</span></button>`).join('')}</div>
+        <h3 class="section">Unità</h3>
+        <div class="units">${units.map((u) => {
         const v = votoOf(id, u.id);
+        const rec = store[u.id] || {};
+        const nDue = laterOf(u);
         return `<button class="unit-card" data-unit="${u.id}">
           <span class="unit-top">${u.icon} ${esc(u.materia)}</span>
           <span class="unit-title">${esc(u.titolo)}</span>
-          <span class="unit-meta">${esc(u.dal)} · ${v ? `voto migliore <b>${v}</b>/10` : 'ancora da provare'}</span></button>`;
+          <span class="unit-meta">${esc(u.dal)}${u.pagina ? ` · libro p. ${esc(u.pagina)}` : ''} · ${v ? `voto migliore <b>${v}</b>/10` : 'ancora da provare'}</span>
+          ${rec.open ? '<span class="badge">riprendi da dove eri</span>' : ''}
+          ${nDue ? `<span class="badge due">${nDue} da ripassare</span>` : ''}</button>`;
       }).join('')}</div>` : '<p>Nessuna unità ancora per questa classe.</p>'}`;
     app.querySelector('.back').onclick = () => kidHome(id);
-    app.querySelectorAll('.unit-card').forEach((b) => (b.onclick = () => unitScreen(id, b.dataset.unit)));
+    const db = app.querySelector('#due');
+    if (db) db.onclick = () => startSession(id, dueList(id), { mode: 'studio' });
+    app.querySelectorAll('.cap').forEach((b) => (b.onclick = () => startSession(id, ST.capitoloList(kid.grade, b.dataset.mid), { mode: 'studio', noHints: true, cap: b.dataset.mid })));
+    app.querySelectorAll('.unit-card[data-unit]').forEach((b) => (b.onclick = () => unitScreen(id, b.dataset.unit)));
+  }
+
+  // Esercizi scaduti, presi per id: si ripassano uno via l'altro.
+  function dueList(id) {
+    const list = ST.due(studioState(id)).map(({ unitId, itemId }) => {
+      const u = ST.unitById(kidById(id).grade, unitId);
+      const it = u && ST.itemById(u, itemId);
+      if (!it) return null;
+      return { id: itemId, name: u.titolo, icon: u.icon, unit: u, item: it, gen: () => ({ type: it.type, ...it }) };
+    }).filter(Boolean);
+    list.__due = true;
+    return list;
   }
 
   function unitScreen(id, unitId) {
     const kid = kidById(id), u = ST.unitById(kid.grade, unitId);
     if (!u) return studioHome(id);
-    const st = studioState(id)[u.id];
+    const st = studioState(id)[u.id] || {};
+    const m = ST.MATERIE.find((x) => x.id === u.mid);
+    const haCapitolo = ST.units(kid.grade).filter((x) => x.mid === u.mid).length >= 2;
+    const rifatta = st.ultima === ST.oggi();
+    const nDue = Object.keys(st.later || {}).filter((iid) => st.later[iid].d <= ST.oggi()).length;
     app.innerHTML = `
       <div class="bar"><button class="back" aria-label="Indietro">←</button><h2>${u.icon} ${esc(u.titolo)}</h2></div>
       <div class="card">
         <div class="cat-line">${esc(u.materia)} <span class="lvl">${esc(u.dal)}</span></div>
-        <p class="note">${esc(u.nota)}</p>
-        ${st ? `<p class="note">Verifiche fatte: <b>${st.n}</b> · voto migliore: <b>${st.best}</b>/10 · ultimo: <b>${st.last}</b>/10</p>` : ''}
-        <div class="actions center">
+        <p class="note">${esc(u.nota)}${u.pagina ? ` <b>Libro: p. ${esc(u.pagina)}.</b>` : ''}</p>
+        ${st.n ? `<p class="note">Verifiche fatte: <b>${st.n}</b> · voto migliore: <b>${st.best}</b>/10 · ultimo: <b>${st.last}</b>/10${nDue ? ` · <b>${nDue}</b> esercizi da ripassare` : ''}</p>` : ''}
+        ${st.open ? `<p class="note">Hai lasciato una verifica a metà: puoi riprenderla.</p>` : ''}
+        <div class="actions wrap">
+          ${st.open ? '<button class="next-btn" id="reso">↩︎ Riprendi la verifica</button>' : ''}
           <button class="hint-btn" id="rip">📖 Ripassa (${Math.min(6, u.items.length)} esercizi)</button>
-          <button class="next-btn" id="ver">✅ Verifica (${ST.VERIFICA_LEN} esercizi, voto)</button>
+          <button class="next-btn" id="ver" ${rifatta ? 'title="già fatta oggi"' : ''}>✅ ${rifatta ? 'Verifica (già fatta oggi)' : `Verifica (${ST.VERIFICA_LEN} esercizi, voto)`}</button>
+          ${haCapitolo ? `<button class="hint-btn" id="cap">🗂️ Compito di ${esc(m ? m.nome : u.materia)} (${ST.CAPITOLO_LEN} esercizi)</button>` : ''}
+          <a class="link" href="stampa.html?g=${esc(kid.grade)}&u=${esc(u.id)}" target="_blank" rel="noopener">🖨️ Stampa</a>
         </div>
       </div>`;
     app.querySelector('.back').onclick = () => studioHome(id);
-    app.querySelector('#rip').onclick = () => startSession(id, ST.ripassaList(u), { mode: 'studio', noHints: false });
+    app.querySelector('#rip').onclick = () => startSession(id, ST.ripassaList(u), { mode: 'studio' });
     app.querySelector('#ver').onclick = () => startSession(id, ST.verificaList(u), { mode: 'studio', noHints: true });
+    if (haCapitolo) app.querySelector('#cap').onclick = () => startSession(id, ST.capitoloList(kid.grade, u.mid), { mode: 'studio', noHints: true, cap: u.mid });
+    if (st.open) app.querySelector('#reso').onclick = () => resume(id, u);
+  }
+
+  // Riprende una verifica interrotta: stessi esercizi, dalle risposte già date.
+  function resume(id, u) {
+    const st = studioState(id)[u.id] || {};
+    const open = st.open;
+    if (!open || !open.ids.length) return unitScreen(id, u.id);
+    const pool = ST.units(kidById(id).grade).filter((x) => x.mid === u.mid);
+    const list = open.ids.map((iid) => {
+      for (const un of pool) {
+        const it = ST.itemById(un, iid);
+        if (it) return { id: iid, name: un.titolo, icon: un.icon, unit: un, item: it, gen: () => ({ type: it.type, ...it }) };
+      }
+      return null;
+    }).filter(Boolean);
+    if (!list.length) return unitScreen(id, u.id);
+    syncFx(id);
+    S = {
+      kid: id, list, i: Math.min(open.i || 0, list.length), mode: 'studio', hints: false, openKey: u.id,
+      results: (open.res || []).map((r) => ({ result: r.result, ex: { prompt: r.prompt, explain: r.explain } })),
+    };
+    nextExercise();
   }
 
   function startSession(kidId, list, opts) {
     syncFx(kidId);
-    S = { kid: kidId, list, i: 0, results: [], mode: (opts && opts.mode) || 'logica', hints: !(opts && opts.noHints) };
+    S = {
+      kid: kidId, list, i: 0, results: [], mode: (opts && opts.mode) || 'logica',
+      hints: !(opts && opts.noHints), cap: (opts && opts.cap) || null, due: !!list.__due,
+    };
+    if (S.mode === 'studio' && !S.hints) S.openKey = saveOpen();
     nextExercise();
+  }
+
+  // Segna la verifica in corso, così si può riprendere anche dopo aver chiuso.
+  function saveOpen() {
+    const first = S.list[0];
+    if (!first || !first.unit) return null;
+    const st = studioState(S.kid);
+    const rec = (st[first.unit.id] = st[first.unit.id] || { n: 0, best: 0, last: 0 });
+    rec.open = { ids: S.list.map((x) => (x.item ? x.item.id : x.id)), i: S.i, res: [] };
+    save();
+    return first.unit.id;
+  }
+
+  function updateOpen() {
+    if (!S.openKey) return;
+    const rec = studioState(S.kid)[S.openKey];
+    if (!rec || !rec.open) return;
+    rec.open.i = S.i + 1;
+    rec.open.res = S.results.map((r) => ({ result: r.result, prompt: r.ex.prompt, explain: r.ex.explain }));
+    save();
   }
 
   function nextExercise() {
@@ -326,6 +414,7 @@
     const ex = S.ex;
     if (ex.type === 'sudoku' && v.includes(0)) { feedback('Riempi prima tutte le caselle vuote.', 'info'); return; }
     if (isCorrect(ex, v)) {
+      if (S.due && ex.id && S.cat.unit) ST.mark(studioState(S.kid), S.cat.unit.id, ex.id, true);
       if (btn) btn.classList.add('right');
       if (ex.type === 'sudoku') app.querySelectorAll('.sc.free').forEach((c) => c.classList.add('right'));
       const perfect = S.errors === 0 && !S.usedHint;
@@ -372,6 +461,7 @@
   function finishVerifica(ok) {
     S.done = true;
     S.results.push({ cat: S.cat, result: ok ? 'perfect' : 'failed', ex: S.ex });
+    if (S.openKey) { ST.mark(studioState(S.kid), S.openKey, S.ex.id, ok); updateOpen(); }
     app.querySelectorAll('.opt, .rc, .pk, .sc, .num-form button, #sud-check').forEach((b) => (b.disabled = true));
     const nb = app.querySelector('.next-btn');
     nb.classList.remove('hidden');
@@ -384,6 +474,7 @@
 
   function reveal() {
     const ex = S.ex;
+    if (S.due && ex.id && S.cat.unit) ST.mark(studioState(S.kid), S.cat.unit.id, ex.id, false);
     if (ex.type === 'choice') app.querySelectorAll('.opt')[ex.answer].classList.add('right', 'reveal');
     if (ex.type === 'cell') app.querySelector(`.rc[data-i="${ex.answer}"]`).classList.add('right', 'reveal');
     if (ex.type === 'number') app.querySelector('#num').value = ex.answer;
@@ -471,7 +562,7 @@
       v = ST.voto(okr, tot);
       const st = studioState(S.kid);
       const rec = (st[unit.id] = st[unit.id] || { n: 0, best: 0, last: 0 });
-      rec.n++; rec.last = v; rec.best = Math.max(rec.best, v); save();
+      rec.n++; rec.last = v; rec.best = Math.max(rec.best, v); rec.ultima = ST.oggi(); delete rec.open; save();
       band = v >= 9 ? 'Ottimo: questa parte la sai.' : v >= 7 ? 'Bene: manca poco per averla tutta.'
         : v >= 6 ? 'Sufficiente: rileggi con calma i punti sbagliati.' : 'Da riprendere: rileggi e poi riprova.';
     } else {
@@ -532,11 +623,14 @@
             const us = ST.units(k.grade);
             if (!us.length) return '';
             const st = studioState(k.id);
+            const nDue = ST.due(st).length;
             return `<h3 class="section">Studio: verifiche per materia</h3>
-              <div class="table-wrap"><table><thead><tr><th>Unità</th><th>Verifiche</th><th>Voto migliore</th><th>Ultimo voto</th></tr></thead><tbody>
+              ${nDue ? `<p class="note">Esercizi sbagliati in attesa di ripasso: <b>${nDue}</b>.</p>` : ''}
+              <div class="table-wrap"><table><thead><tr><th>Unità</th><th>Verifiche</th><th>Voto migliore</th><th>Ultimo voto</th><th>Da ripassare</th></tr></thead><tbody>
               ${us.map((x) => {
-                const r = st[x.id];
-                return `<tr><td>${x.icon} ${esc(x.titolo)}</td><td>${r ? r.n : 0}</td><td>${r ? r.best + '/10' : '–'}</td><td>${r ? r.last + '/10' : '–'}</td></tr>`;
+                const r = st[x.id] || {};
+                const nd = Object.keys(r.later || {}).length;
+                return `<tr><td>${x.icon} ${esc(x.titolo)}</td><td>${r.n || 0}</td><td>${r.best ? r.best + '/10' : '–'}</td><td>${r.last ? r.last + '/10' : '–'}</td><td>${nd || '–'}</td></tr>`;
               }).join('')}</tbody></table></div>
               <p class="note">Le unità seguono il registro: ${us.map((x) => esc(x.dal)).join(' · ')}.</p>`;
           })()}

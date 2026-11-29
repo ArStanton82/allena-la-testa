@@ -147,6 +147,59 @@ for (const [name, L] of ALL) {
     }
   }
   if (new Set(idStudio).size !== idStudio.length) fail('studio: id unità duplicati');
+  // Id esercizio univoci in tutto il catalogo (servono a ripasso e ripresa).
+  const idEs = [];
+  for (const grade of ['prima', 'quarta']) for (const u of ctx.ST.units(grade)) for (const it of u.items) idEs.push(it.id);
+  if (new Set(idEs).size !== idEs.length) fail('studio: id esercizio duplicati');
+  // Materie e compiti di capitolo: solo con almeno due unità, 10 esercizi distinti.
+  for (const grade of ['prima', 'quarta']) {
+    const mat = ctx.ST.materie(grade);
+    if (!mat.length) fail(`studio ${grade}: nessuna materia con capitolo`);
+    for (const m of mat) {
+      if (m.units.length < 2) fail(`studio ${grade}/${m.id}: capitolo con una sola unità`);
+      const cap = ctx.ST.capitoloList(grade, m.id);
+      if (cap.length !== ctx.ST.CAPITOLO_LEN) fail(`studio ${grade}/${m.id}: capitolo da ${cap.length}`);
+      if (new Set(cap.map((x) => x.item.id)).size !== cap.length) fail(`studio ${grade}/${m.id}: esercizi ripetuti nel capitolo`);
+      if (!cap.every((x) => x.unit.mid === m.id)) fail(`studio ${grade}/${m.id}: capitolo con unità di altre materie`);
+    }
+  }
+  // Pagine del libro: formato «12» o «12-34».
+  for (const grade of ['prima', 'quarta']) for (const u of ctx.ST.units(grade)) {
+    if (u.pagina !== undefined && !/^\d{1,3}(-\d{1,3})?$/.test(u.pagina)) fail(`studio ${u.id}: pagina «${u.pagina}»`);
+  }
+  // Ripasso dilazionato: 1, 3, 7 giorni, poi l'esercizio esce.
+  {
+    const store = {};
+    const g0 = new Date('2026-11-29T09:00:00');
+    const paths = [0, 1, 2, 3];  // numero di risposte giuste dopo l'errore
+    paths.forEach((k) => {
+      const s2 = {};
+      ctx.ST.mark(s2, 'u1', 'i1', false);
+      const domani = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+      const d0 = s2.u1.later.i1.d;
+      if (d0 !== domani) fail(`ripasso: il primo errore deve tornare domani (${domani}), non ${d0}`);
+      for (let j = 0; j < k; j++) ctx.ST.mark(s2, 'u1', 'i1', true);
+      const s = s2.u1.later.i1;
+      if (k === 0 && !s) fail('ripasso: dopo un errore l’esercizio deve restare in coda');
+      if (k === 1 && (!s || s.s !== 1)) fail(`ripasso: secondo passo atteso s=1, trovato ${s && s.s}`);
+      if (k === 2 && (!s || s.s !== 2)) fail(`ripasso: terzo passo atteso s=2, trovato ${s && s.s}`);
+      if (k === 3 && s) fail('ripasso: dopo tre risposte giuste l’esercizio deve uscire dalla coda');
+    });
+    void store; void g0;
+    // scaduti: si ripresentano solo dalla data in poi
+    const s3 = {}; ctx.ST.mark(s3, 'u1', 'i1', false);
+    s3.u1.later.i1.d = '2000-01-01';
+    if (!ctx.ST.due(s3).some((x) => x.itemId === 'i1')) fail('ripasso: un esercizio scaduto non viene ripresentato');
+    s3.u1.later.i1.d = '2999-01-01';
+    if (ctx.ST.due(s3).length) fail('ripasso: un esercizio futuro viene ripresentato troppo presto');
+  }
+  // Ingresso per la ripresa: gli id del catalogo si risolvono.
+  for (const grade of ['prima', 'quarta']) for (const u of ctx.ST.units(grade)) {
+    if (!ctx.ST.itemById(u, u.items[0].id)) fail(`studio ${u.id}: itemById non trova il primo esercizio`);
+    const v = ctx.ST.verificaList(u);
+    if (v.length !== ctx.ST.VERIFICA_LEN) fail(`studio ${u.id}: verifica da ${v.length}`);
+    if (!v.every((x) => x.item && x.item.id)) fail(`studio ${u.id}: verifica senza item`);
+  }
   // Etichette materie: niente nomi di minori.
   for (const grade of ['prima', 'quarta']) for (const u of ctx.ST.units(grade)) {
     if (/Benedetta|Greta/.test(JSON.stringify(u))) fail(`studio ${u.id}: nome di minore`);
