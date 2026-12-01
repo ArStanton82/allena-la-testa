@@ -209,43 +209,70 @@
   const studioState = (id) => (kidState(id).studio = kidState(id).studio || {});
   const votoOf = (kidId, sid) => { const v = studioState(kidId)[sid]; return v ? v.best : null; };
 
+  // Una lezione dentro la card del giorno: si apre toccando il titolo,
+  // oppure si parte subito con «Ripassa» o «Verifica».
+  function lezioneCard(id, u, store, conData) {
+    const v = votoOf(id, u.id);
+    const rec = store[u.id] || {};
+    const nDue = Object.keys(rec.later || {}).filter((iid) => rec.later[iid].d <= ST.oggi()).length;
+    return `<div class="unit-card lesson" data-unit="${u.id}">
+      <span class="unit-top">${u.icon} ${esc(u.materia)}</span>
+      <span class="unit-title">${esc(u.titolo)}</span>
+      <span class="unit-meta">${conData ? `${esc(u.dal)} · ` : ''}${u.pagina ? `libro p. ${esc(u.pagina)} · ` : ''}${v ? `voto <b>${v}</b>/10` : 'da provare'}</span>
+      ${rec.open ? '<span class="badge">riprendi da dove eri</span>' : ''}
+      ${nDue ? `<span class="badge due">${nDue} da ripassare</span>` : ''}
+      <span class="lesson-actions">
+        <button class="mini" data-rip="${u.id}">📖 Ripassa</button>
+        <button class="mini ver" data-ver="${u.id}">✅ Verifica</button>
+      </span>
+    </div>`;
+  }
+
   function studioHome(id) {
     const kid = kidById(id);
     S = null; setTheme(kid.theme); setGrade(kid.grade); syncFx(id); stopVoce();
-    const units = ST.units(kid.grade);
     const store = studioState(id);
     const due = ST.due(store);
+    const cal = ST.calendario(kid.grade);
+    const giorni = ST.settimana();
+    const vecchie = ST.passate(kid.grade);
     const caps = ST.materie(kid.grade);
-    const laterOf = (u) => Object.keys((store[u.id] && store[u.id].later) || {}).filter((iid) => {
-      const s = store[u.id].later[iid]; return s.d <= ST.oggi();
-    }).length;
     app.innerHTML = `
       <div class="bar"><button class="back" aria-label="Indietro">←</button><h2>📚 Studio · ${esc(kid.name)}</h2></div>
-      <p class="note">Gli esercizi seguono <b>quello che la classe sta facendo</b>, preso dal registro.
+      <p class="note">Gli esercizi seguono <b>quello che la classe sta facendo</b>, preso dal registro, giorno per giorno.
         «Ripassa» ti dà gli aiutini, «Verifica» ti mette un voto alla fine su ${ST.VERIFICA_LEN} esercizi.</p>
       ${due.length ? `<button class="big-start studio due" id="due">⏰ Da ripassare oggi <small>${due.length} esercizi già sbagliati, uno alla volta</small></button>` : ''}
-      ${units.length ? `<h3 class="section">Compiti di fine capitolo</h3>
+      <h3 class="section">Questa settimana</h3>
+      <div class="week">${giorni.map((g) => {
+        const lista = cal[g.iso] || [];
+        return `<section class="day${g.oggi ? ' oggi' : ''}" data-day="${g.iso}">
+          <h4 class="day-head"><span class="day-name">${g.nome}</span><span class="day-date">${g.gg}</span>${g.oggi ? '<span class="day-today">oggi</span>' : ''}</h4>
+          ${lista.length ? `<div class="lessons">${lista.map((u) => lezioneCard(id, u, store, false)).join('')}</div>`
+            : '<p class="day-empty">Niente registrato</p>'}
+        </section>`;
+      }).join('')}</div>
+      ${caps.length ? `<h3 class="section">Compiti di fine capitolo</h3>
         <div class="units">${caps.map((m) => `<button class="unit-card cap" data-mid="${m.id}">
           <span class="unit-top">${m.icon} ${esc(m.nome)}</span>
           <span class="unit-title">Compito di capitolo</span>
-          <span class="unit-meta">${ST.CAPITOLO_LEN} esercizi su ${m.units.length} argomenti · con voto</span></button>`).join('')}</div>
-        <h3 class="section">Unità</h3>
-        <div class="units">${units.map((u) => {
-        const v = votoOf(id, u.id);
-        const rec = store[u.id] || {};
-        const nDue = laterOf(u);
-        return `<button class="unit-card" data-unit="${u.id}">
-          <span class="unit-top">${u.icon} ${esc(u.materia)}</span>
-          <span class="unit-title">${esc(u.titolo)}</span>
-          <span class="unit-meta">${esc(u.dal)}${u.pagina ? ` · libro p. ${esc(u.pagina)}` : ''} · ${v ? `voto migliore <b>${v}</b>/10` : 'ancora da provare'}</span>
-          ${rec.open ? '<span class="badge">riprendi da dove eri</span>' : ''}
-          ${nDue ? `<span class="badge due">${nDue} da ripassare</span>` : ''}</button>`;
-      }).join('')}</div>` : '<p>Nessuna unità ancora per questa classe.</p>'}`;
+          <span class="unit-meta">${ST.CAPITOLO_LEN} esercizi su ${m.units.length} argomenti · con voto</span></button>`).join('')}</div>` : ''}
+      ${vecchie.length ? `<details class="past"><summary>🗂️ Settimane passate (${vecchie.length} lezioni)</summary>
+        <div class="lessons">${vecchie.map((u) => lezioneCard(id, u, store, true)).join('')}</div></details>` : ''}`;
     app.querySelector('.back').onclick = () => kidHome(id);
     const db = app.querySelector('#due');
     if (db) db.onclick = () => startSession(id, dueList(id), { mode: 'studio' });
     app.querySelectorAll('.cap').forEach((b) => (b.onclick = () => startSession(id, ST.capitoloList(kid.grade, b.dataset.mid), { mode: 'studio', noHints: true, cap: b.dataset.mid })));
     app.querySelectorAll('.unit-card[data-unit]').forEach((b) => (b.onclick = () => unitScreen(id, b.dataset.unit)));
+    app.querySelectorAll('[data-rip]').forEach((b) => (b.onclick = (e) => {
+      e.stopPropagation();
+      const u = ST.unitById(kid.grade, b.dataset.rip);
+      if (u) startSession(id, ST.ripassaList(u, 6, vistiDi(id, u)), { mode: 'studio' });
+    }));
+    app.querySelectorAll('[data-ver]').forEach((b) => (b.onclick = (e) => {
+      e.stopPropagation();
+      const u = ST.unitById(kid.grade, b.dataset.ver);
+      if (u) startSession(id, ST.verificaList(u, vistiDi(id, u)), { mode: 'studio', noHints: true });
+    }));
   }
 
   // Memoria del giro di esercizi di quell'unità: serve a non ripetere gli stessi.

@@ -448,6 +448,57 @@ const ST = (() => {
   }
   const itemById = (u, id) => u.items.find((x) => x.id === id);
 
+  // ---- calendario: ogni lezione appartiene a un giorno ----
+  // La data viene da «registro gg/mm» (a volte un intervallo: vale il primo giorno).
+  // Senza anno si prende quello corrente; se la data cade nel futuro si intende l'anno prima.
+  function dataDi(u) {
+    const m = String(u.dal || '').match(/(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/);
+    if (!m) return null;
+    const g = Number(m[1]), mo = Number(m[2]) - 1;
+    const ora = new Date();
+    let anno = m[3] ? Number(m[3]) : ora.getFullYear();
+    if (anno < 100) anno += 2000;
+    let d = new Date(anno, mo, g, 12);
+    if (!m[3] && d.getTime() - ora.getTime() > 60 * 86400000) d = new Date(anno - 1, mo, g, 12);
+    return d;
+  }
+  const isoD = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const NOMI = ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato'];
+
+  // La settimana di oggi, da lunedì a venerdì: è la griglia delle card.
+  function settimana() {
+    const ora = new Date();
+    const lun = new Date(ora.getFullYear(), ora.getMonth(), ora.getDate());
+    lun.setDate(lun.getDate() - ((lun.getDay() + 6) % 7));
+    return [0, 1, 2, 3, 4].map((k) => {
+      const d = new Date(lun.getFullYear(), lun.getMonth(), lun.getDate() + k, 12);
+      const giorno = isoD(d);
+      return {
+        iso: giorno, nome: NOMI[d.getDay()], oggi: giorno === isoD(ora),
+        gg: `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`,
+      };
+    });
+  }
+
+  // Lezioni per giorno: stesso titolo nella stessa materia contato una volta sola.
+  function calendario(grade) {
+    const mappa = {};
+    for (const u of units(grade)) {
+      const d = dataDi(u);
+      if (!d) continue;
+      const lista = (mappa[isoD(d)] = mappa[isoD(d)] || []);
+      if (!lista.some((x) => x.mid === u.mid && x.titolo === u.titolo)) lista.push(u);
+    }
+    return mappa;
+  }
+  // Lezioni fuori dalla settimana in corso, dalla più recente.
+  function passate(grade) {
+    const dentro = new Set(settimana().map((g) => g.iso));
+    return units(grade)
+      .filter((u) => { const d = dataDi(u); return d && !dentro.has(isoD(d)); })
+      .sort((a, b) => dataDi(b) - dataDi(a));
+  }
+
   // Estrazione senza ripetizioni: prima gli esercizi non ancora visti, poi gli altri.
   // `visti` è la memoria del giro in corso e si azzera quando il giro è completo.
   function scegli(u, n, visti) {
@@ -513,5 +564,6 @@ const ST = (() => {
   return {
     units, unitById, materie, itemById, verificaList, ripassaList, capitoloList,
     VERIFICA_LEN, CAPITOLO_LEN, voto, due, mark, oggi, MATERIE,
+    settimana, calendario, passate, dataDi, isoD,
   };
 })();

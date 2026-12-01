@@ -55,6 +55,12 @@ elettronico: ogni unità dichiara materia, argomento e **data di origine** («re
 così si vede a colpo d'occhio cosa è stato chiesto in classe. Dove l'indice del libro è
 disponibile, l'unità riporta anche la pagina da rileggere.
 
+La schermata è **un calendario**: una card per ogni giorno della settimana, da lunedì a
+venerdì, con la data. Dentro ogni card ci sono soltanto le lezioni registrate quel giorno,
+e da lì si parte subito con «Ripassa» o «Verifica», senza aprire altro. Il giorno di oggi
+è evidenziato; un giorno senza lezioni lo dice. Le lezioni delle settimane passate restano
+raggiungibili in fondo, sotto «Settimane passate».
+
 Solo prima e quarta hanno questa sezione: sono le uniche due classi di cui esiste un
 registro con gli argomenti.
 

@@ -229,6 +229,27 @@ body[data-grade="prima"] .hello { font-size: 1.4rem; }
 .units { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
 .unit-card { display: grid; gap: 4px; text-align: left; padding: 16px; border-radius: var(--r); background: var(--card); border: 2px solid var(--soft); box-shadow: 0 4px 0 var(--soft); align-content: start; }
 
+/* la settimana: una card per giorno, con le lezioni davvero svolte */
+.week { display: grid; gap: 12px; }
+@media (min-width: 640px) { .week { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
+.day { display: grid; gap: 10px; align-content: start; padding: 12px; border-radius: var(--r); background: var(--card); border: 2px solid var(--soft); }
+.day.oggi { border-color: var(--accent); box-shadow: 0 0 0 4px var(--info-soft); }
+.day-head { display: flex; align-items: baseline; gap: 6px; margin: 0; font-family: var(--title); font-size: 1.1rem; }
+.day-name { text-transform: capitalize; }
+.day-date { font-size: .85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.day-today { margin-left: auto; font-size: .68rem; letter-spacing: .05em; background: var(--accent); color: var(--accent-ink); border-radius: 99px; padding: 2px 8px; }
+.day-empty { margin: 0; color: var(--muted); font-size: .88rem; }
+.lessons { display: grid; gap: 8px; }
+.unit-card.lesson { padding: 10px 12px; border-radius: 14px; box-shadow: 0 3px 0 var(--soft); cursor: pointer; }
+.unit-card.lesson:active { box-shadow: 0 1px 0 var(--soft); }
+.lesson-actions { display: flex; gap: 6px; margin-top: 4px; }
+.mini { flex: 1; min-height: 42px; padding: 6px 8px; border-radius: 12px; font-weight: 800; font-size: .85rem;
+  background: var(--info-soft); color: var(--think); box-shadow: 0 3px 0 #f1d98a; }
+.mini.ver { background: var(--accent); color: var(--accent-ink); box-shadow: 0 3px 0 var(--accent-dark); }
+.past { margin-top: 22px; }
+.past summary { cursor: pointer; font-weight: 700; color: var(--accent-dark); padding: 12px 4px; }
+.past .lessons { margin-top: 10px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+
 .unit-top { color: var(--muted); font-size: .95rem; }
 .unit-title { font-weight: 600; font-size: 1.15rem; line-height: 1.25; }
 .unit-meta { color: var(--muted); font-size: .85rem; }

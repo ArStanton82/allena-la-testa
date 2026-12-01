@@ -112,13 +112,45 @@ async def main():
 
             await c.ev("__app.kidHome('quarta'); document.querySelector('#studio').click(); 1")
             n_unit = await c.ev("document.querySelectorAll('.unit-card[data-unit]').length")
-            ok('elenco unità completo', n_unit == await c.ev("ST.units('quarta').length") and n_unit >= 12, n_unit)
-            ok('ogni unità dichiara la data del registro', await c.ev("[...document.querySelectorAll('.unit-card[data-unit] .unit-meta')].every(e => /registro/.test(e.textContent))"))
+            ok('tutte le unità raggiungibili', n_unit == await c.ev("ST.units('quarta').length") and n_unit >= 12, n_unit)
+            giorni = await c.ev("[...document.querySelectorAll('.day')].map(d => d.dataset.day)")
+            ok('una card per ogni giorno della settimana', len(giorni) == 5, giorni)
+            ok('i cinque giorni vanno da lunedì a venerdì', await c.ev("""(() => [...document.querySelectorAll('.day')]
+              .every((x, i) => new Date(x.dataset.day + 'T12:00:00').getDay() === i + 1))()"""))
+            ok('un solo giorno marcato «oggi»', await c.ev("document.querySelectorAll('.day.oggi').length") == 1)
+            ok('un giorno senza lezioni lo dice', await c.ev("""(() => [...document.querySelectorAll('.day')]
+              .every(d => !!d.querySelector('.unit-card') || !!d.querySelector('.day-empty')))()"""))
+            ok('ogni lezione sta nel giorno della sua data', await c.ev("""(() => [...document.querySelectorAll('.unit-card[data-unit]')]
+              .every(card => {
+                const day = card.closest('.day');
+                if (!day) return !!card.closest('.past');
+                return ST.isoD(ST.dataDi(ST.unitById('quarta', card.dataset.unit))) === day.dataset.day;
+              }))()"""))
+            ok('le lezioni fuori settimana stanno sotto «Settimane passate»', await c.ev("""(() => {
+              const dentro = new Set([...document.querySelectorAll('.day')].map(d => d.dataset.day));
+              return [...document.querySelectorAll('.past .unit-card[data-unit]')]
+                .every(card => !dentro.has(ST.isoD(ST.dataDi(ST.unitById('quarta', card.dataset.unit)))));
+            })()"""))
+            ok('le passate dichiarano la data del registro', await c.ev("[...document.querySelectorAll('.past .unit-meta')].every(e => /registro/.test(e.textContent))"))
             ok('alcune unità rimandano alla pagina del libro', await c.ev("[...document.querySelectorAll('.unit-meta')].some(e => /libro p\\./.test(e.textContent))"))
             cap_n = await c.ev("document.querySelectorAll('.unit-card.cap').length")
             ok('compito di capitolo per ogni materia', cap_n == await c.ev("ST.materie('quarta').length"), cap_n)
-            L = await c.ev(LAYOUT); ok('unità: nessun traboccamento a 390px', L['sw'] <= L['vw'], L)
-            await c.shot('20-studio-unita.png')
+            L = await c.ev(LAYOUT); ok('settimana: nessun traboccamento a 390px', L['sw'] <= L['vw'], L)
+            await c.shot('20-studio-settimana.png')
+
+            # Dal giorno si parte subito: «Ripassa» con aiutini, «Verifica» senza.
+            oggi_unit = await c.ev("document.querySelector('.day.oggi .unit-card[data-unit]').dataset.unit")
+            await c.ev(f"document.querySelector('.day.oggi .unit-card[data-unit=\"{oggi_unit}\"] [data-rip]').click(); 1")
+            ok('dal giorno: «Ripassa» parte su quella lezione', await c.ev("__app.S() && __app.S().list[0].unit.id") == oggi_unit, oggi_unit)
+            ok('dal giorno: il ripasso ha gli aiutini', await c.ev("!!document.querySelector('.hint-btn')"))
+            await c.ev("__app.studioHome('quarta'); 1")
+            await c.ev(f"document.querySelector('.unit-card[data-unit=\"{oggi_unit}\"] [data-ver]').click(); 1")
+            ok('dal giorno: «Verifica» parte senza aiutini', await c.ev("__app.S() && !__app.S().hints && __app.S().list[0].unit.id") == oggi_unit, oggi_unit)
+            await c.ev("__app.studioHome('quarta'); 1")
+            await c.ev(f"document.querySelector('.unit-card[data-unit=\"{oggi_unit}\"] .unit-title').click(); 1")
+            ok('toccando la lezione si apre il suo dettaglio', await c.ev("!!document.querySelector('#rip') && !!document.querySelector('#ver')"))
+            await c.ev("__app.studioHome('quarta'); 1")
+            await c.shot('20b-studio-unita.png')
 
             # Unità: pagina del libro, tre modi, link stampa.
             await c.ev("[...document.querySelectorAll('.unit-card[data-unit]')].find(e => /libro p\\./.test(e.textContent)).click(); 1")
@@ -188,7 +220,9 @@ async def main():
             await c.ev("document.querySelector('.next-btn').click(); 1"); await asyncio.sleep(.3)
             await rispondi(c, False); await asyncio.sleep(.4)
             await c.ev("__app.studioHome('quarta'); 1")
-            ok('home: badge “riprendi” sull’unità interrotta', await c.ev("document.querySelectorAll('.badge').length") == 1)
+            interrotta = await c.ev("document.querySelectorAll('.unit-card[data-unit]')[2].dataset.unit")
+            ok('home: badge “riprendi” sull’unità interrotta',
+               await c.ev(f"!!document.querySelector('.unit-card[data-unit=\"{interrotta}\"] .badge:not(.due)')"))
             await c.ev("document.querySelectorAll('.unit-card[data-unit]')[2].click(); 1")
             ok('unità: pulsante di ripresa', await c.ev("!!document.querySelector('#reso')"))
             await c.ev("document.querySelector('#reso').click(); 1")
@@ -236,7 +270,7 @@ async def main():
 
             # Azzeramento: anche i voti spariscono.
             await c.ev("__app.kidHome('quarta'); __app.DB().kids['quarta'].studio = {}; __app.studioHome('quarta'); 1")
-            ok('senza voti l’unità invita a provare', await c.ev("/ancora da provare/.test(document.body.innerText)"))
+            ok('senza voti l’unità invita a provare', await c.ev("/da provare/.test(document.body.innerText)"))
 
             errs = [e for e in c.events if e.get('method') == 'Runtime.exceptionThrown'
                     or (e.get('method') == 'Runtime.consoleAPICalled' and e['params']['type'] in ('error', 'warning'))
