@@ -218,7 +218,7 @@
     return `<div class="unit-card lesson" data-unit="${u.id}">
       <span class="unit-top">${u.icon} ${esc(u.materia)}</span>
       <span class="unit-title">${esc(u.titolo)}</span>
-      <span class="unit-meta">${conData ? `${esc(u.dal)} · ` : ''}${u.pagina ? `libro p. ${esc(u.pagina)} · ` : ''}${v ? `voto <b>${v}</b>/10` : 'da provare'}</span>
+      <span class="unit-meta">${conData && u.dal ? `${esc(u.dal)} · ` : ''}${u.pagina ? `libro p. ${esc(u.pagina)} · ` : ''}${v ? `voto <b>${v}</b>/10` : 'da provare'}</span>
       ${rec.open ? '<span class="badge">riprendi da dove eri</span>' : ''}
       ${nDue ? `<span class="badge due">${nDue} da ripassare</span>` : ''}
       <span class="lesson-actions">

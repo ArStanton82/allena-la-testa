@@ -124,12 +124,16 @@ async def main():
               .every(card => {
                 const day = card.closest('.day');
                 if (!day) return !!card.closest('.past');
-                return ST.isoD(ST.dataDi(ST.unitById('quarta', card.dataset.unit))) === day.dataset.day;
+                const d = ST.dataDi(ST.unitById('quarta', card.dataset.unit));
+                return !!d && ST.isoD(d) === day.dataset.day;
               }))()"""))
             ok('le lezioni fuori settimana stanno sotto «Settimane passate»', await c.ev("""(() => {
               const dentro = new Set([...document.querySelectorAll('.day')].map(d => d.dataset.day));
               return [...document.querySelectorAll('.past .unit-card[data-unit]')]
-                .every(card => !dentro.has(ST.isoD(ST.dataDi(ST.unitById('quarta', card.dataset.unit)))));
+                .every(card => {
+                  const d = ST.dataDi(ST.unitById('quarta', card.dataset.unit));
+                  return !d || !dentro.has(ST.isoD(d));
+                });
             })()"""))
             ok('le passate dichiarano la data del registro', await c.ev("[...document.querySelectorAll('.past .unit-meta')].every(e => /registro/.test(e.textContent))"))
             ok('alcune unità rimandano alla pagina del libro', await c.ev("[...document.querySelectorAll('.unit-meta')].some(e => /libro p\\./.test(e.textContent))"))

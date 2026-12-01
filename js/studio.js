@@ -491,12 +491,12 @@ const ST = (() => {
     }
     return mappa;
   }
-  // Lezioni fuori dalla settimana in corso, dalla più recente.
+  // Lezioni fuori dalla settimana in corso, dalla più recente; senza data restano in fondo.
   function passate(grade) {
     const dentro = new Set(settimana().map((g) => g.iso));
     return units(grade)
-      .filter((u) => { const d = dataDi(u); return d && !dentro.has(isoD(d)); })
-      .sort((a, b) => dataDi(b) - dataDi(a));
+      .filter((u) => { const d = dataDi(u); return !d || !dentro.has(isoD(d)); })
+      .sort((a, b) => (dataDi(b) || 0) - (dataDi(a) || 0));
   }
 
   // Estrazione senza ripetizioni: prima gli esercizi non ancora visti, poi gli altri.
