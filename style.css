@@ -330,6 +330,114 @@ body.fx-off [class*="fx-"] { animation: none !important; }
   #fx-canvas { display: none; }
 }
 
+/* ---------- «Oggi», profili e mappa ---------- */
+.big-start.continue { margin-bottom: 18px; text-align: left; align-items: flex-start; }
+.big-start.continue small { font-size: .9rem; }
+.today-card {
+  width: 100%; display: flex; align-items: center; gap: 16px; text-align: left; padding: 20px;
+  border-radius: var(--r); background: var(--accent); color: var(--accent-ink);
+  box-shadow: 0 6px 0 var(--accent-dark); margin-bottom: 20px;
+}
+.today-card:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--accent-dark); }
+.today-ico { flex: none; display: grid; place-items: center; width: 74px; height: 74px; font-size: 2.7rem;
+  border-radius: 22px; background: rgba(255,255,255,.92); }
+.today-text { display: grid; gap: 3px; }
+.today-kicker { font-size: .76rem; font-weight: 800; letter-spacing: .08em; opacity: .9; }
+.today-title { font-family: var(--title); font-size: 1.55rem; font-weight: 600; line-height: 1.15; }
+.today-sub { font-size: .98rem; font-weight: 600; opacity: .95; }
+.week-goal { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.week-goal i { width: 24px; height: 10px; border-radius: 99px; background: rgba(255,255,255,.35); }
+.week-goal i.on { background: #fff; }
+.week-goal small { margin-left: 4px; font-weight: 700; }
+.week-goal.big i { width: 46px; height: 14px; background: var(--line); }
+.week-goal.big i.on { background: var(--accent); }
+.modes.secondary { gap: 10px; }
+.modes.secondary .mode-card { min-height: 86px; padding: 12px 16px; box-shadow: 0 4px 0 var(--m-dark); }
+.modes.secondary .mode-ico { width: 56px; height: 56px; font-size: 2rem; border-radius: 18px; }
+.modes.secondary .mode-name { font-size: 1.25rem; }
+.quick { text-align: center; margin-top: 16px; }
+.home-note { max-width: 620px; margin: 22px auto 0; text-align: center; }
+.foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; }
+.next-goal { color: var(--accent-dark); font-weight: 600; }
+.unlock { background: var(--info-soft); border-radius: 12px; padding: 8px 12px; font-weight: 700; }
+
+/* ---------- Studio: filtri, archivio, pratica ---------- */
+.filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+.filters select, .filters input, .field input, .field select, .field textarea {
+  width: 100%; min-height: 46px; padding: 9px 11px; border: 2px solid var(--line); border-radius: 12px;
+  background: #fff; color: var(--ink); font: inherit; font-size: .95rem;
+}
+.filters input { grid-column: 1 / -1; }
+.view-switch { display: flex; gap: 8px; margin: 10px 0 16px; }
+.view-switch .mini { flex: 1; min-height: 46px; font-size: .9rem; }
+.view-switch .mini.on { background: var(--accent); color: var(--accent-ink); box-shadow: 0 3px 0 var(--accent-dark); }
+.lessons.compact { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.badge.pratica { background: var(--ok-soft); color: var(--ok); }
+.fonti { margin-top: 16px; font-size: .9rem; }
+.fonti summary { cursor: pointer; color: var(--accent-dark); font-weight: 700; min-height: 44px; }
+.fonti li { margin: 5px 0; overflow-wrap: anywhere; }
+.fonti code { font-size: .82rem; overflow-wrap: anywhere; }
+.fonti pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--soft); padding: 10px; border-radius: 10px; }
+.checklist { display: grid; gap: 8px; margin: 14px 0; }
+.check { display: flex; align-items: flex-start; gap: 10px; padding: 12px; border-radius: 14px; background: var(--soft); min-height: 52px; }
+.check input { flex: none; width: 26px; height: 26px; margin-top: 2px; accent-color: var(--accent); }
+.pratica-card .next-btn:disabled { opacity: .45; }
+.report-row { text-align: center; margin-top: 8px; }
+.report-row .link { font-size: .85rem; }
+
+/* ---------- album, avatar e premi ---------- */
+.profile { text-align: center; }
+.avatar-now { font-size: 4rem; line-height: 1.1; }
+.profile-row { display: flex; gap: 8px; justify-content: center; }
+.profile-row input { max-width: 300px; }
+.avatars { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
+.avatar { position: relative; width: 58px; height: 58px; border-radius: 18px; background: var(--soft); font-size: 2rem; border: 3px solid transparent; }
+.avatar.on { border-color: var(--accent); background: #fff; }
+.avatar:disabled { opacity: .45; }
+.avatar small { position: absolute; right: -3px; bottom: -3px; font-size: .8rem; }
+.week-card .section { margin-top: 0; }
+.map { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.map-node { display: grid; gap: 4px; padding: 14px; border-radius: 18px; background: var(--card); border: 2px solid var(--tile, var(--soft)); }
+.map-ico { font-size: 2rem; }
+.map-node small { color: var(--muted); }
+.meter { display: block; height: 10px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--accent); }
+.stickers { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.sticker { display: grid; gap: 3px; text-align: center; padding: 14px 10px; border-radius: 18px; background: var(--card); border: 2px dashed var(--line); opacity: .65; }
+.sticker.on { opacity: 1; border-style: solid; border-color: var(--accent); }
+.sticker > span { font-size: 2.2rem; }
+.sticker small { color: var(--muted); }
+
+/* ---------- genitori compatti e backup ---------- */
+.parent-today { border-color: var(--accent); }
+.parent-today h3 { margin-top: 0; }
+.recs { margin: 8px 0; padding-left: 22px; }
+.backup { justify-content: flex-start; align-items: center; }
+.backup .toggle { margin-left: auto; }
+.parent-head { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left; min-height: 50px; font-size: 1rem; }
+.parent-head small { color: var(--muted); }
+.parent-summary { color: var(--muted); margin: 4px 0 10px; }
+.parent:not(.open) > .table-wrap, .parent:not(.open) > .parent-extra { display: none; }
+.parent tr.zero { display: none; }
+body.show-zeros .parent tr.zero { display: table-row; }
+.parent-extra { margin-top: 12px; }
+.reports summary { cursor: pointer; font-weight: 700; min-height: 44px; }
+.field { display: grid; gap: 4px; margin: 12px 0; font-weight: 700; }
+.field textarea { resize: vertical; }
+
+/* ---------- finestra di segnalazione ---------- */
+#report-dialog { width: min(92vw, 560px); max-height: 88vh; overflow: auto; border: 0; border-radius: var(--r); padding: 20px; color: var(--ink); background: var(--card); }
+#report-dialog::backdrop { background: rgba(20,24,40,.55); }
+#report-dialog h3 { margin-top: 0; }
+
+#sw-update {
+  position: fixed; z-index: 40; left: 12px; right: 12px; bottom: 12px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  max-width: 620px; margin: auto; padding: 12px 14px; border-radius: 16px;
+  background: var(--ink); color: #fff; box-shadow: 0 8px 30px rgba(0,0,0,.25); font-weight: 700;
+}
+#sw-update button { min-height: 44px; padding: 8px 14px; border-radius: 12px; background: #fff; color: var(--ink); font-weight: 800; }
+
 @media (max-width: 420px) {
   body { font-size: 17px; }
   .card { padding: 16px; }

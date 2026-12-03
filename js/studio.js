@@ -37,7 +37,8 @@ const ST = (() => {
     giorni: 'Ieri, oggi, domani',
   };
 
-  const PRIMA = [...(SN.prima || []),
+  // Le unità scritte a mano sono la base stabile; quelle generate arrivano dal registro.
+  const PRIMA = [...(SN.prima || []).map((u) => Object.assign({ _generata: true }, u)),
     {
       id: 'p-sillabe', mid: 'ita', materia: 'Italiano', icon: '🔤', titolo: IT.sillabe,
       dal: 'registro 27/11', nota: 'Lettura e riconoscimento delle sillabe FA FE FI FO FU.',
@@ -209,7 +210,7 @@ const ST = (() => {
     reticolo: 'Il reticolo geografico',
   };
 
-  const QUARTA = [...(SN.quarta || []),
+  const QUARTA = [...(SN.quarta || []).map((u) => Object.assign({ _generata: true }, u)),
     {
       id: 'b-frazioni', mid: 'mate', materia: 'Matematica', icon: '➗', titolo: B.frazioni,
       dal: 'registro 26-27/11', nota: 'Frazioni complementari, equivalenti, proprie, improprie e apparenti.',
@@ -418,7 +419,6 @@ const ST = (() => {
     },
   ];
 
-  const CLASSI = { prima: PRIMA.map(unit), quarta: QUARTA.map(unit) };
   const MATERIE = [
     { id: 'ita', nome: 'Italiano', icon: '📝' },
     { id: 'mate', nome: 'Matematica', icon: '➗' },
@@ -434,17 +434,150 @@ const ST = (() => {
     { id: 'mot', nome: 'Educazione fisica', icon: '🤸' },
   ];
 
+  // ---------------------------------------------------------------------------
+  // Unità canoniche: più lezioni sullo stesso concetto diventano UNA unità.
+  // Le fonti restano tutte indicate; gli id delle unità assorbite diventano alias,
+  // così voti, code di ripasso e verifiche aperte non vanno persi.
+  // ---------------------------------------------------------------------------
+  const norm = (s) => String(s || '').toLowerCase().normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, ' ')
+    .replace(/[^a-z0-9]+/g, ' ').trim();
+  const GRUPPI = [
+    // Prima: gruppi stabili per competenza.
+    { g: 'prima', id: 'p-illustrare-frase', mid: 'art', kind: 'pratica', titolo: 'Illustro una frase', re: /illustra.*frase|frase.*illustra|disegn.*poesia/, idRe: /^p-(illustrazione-frase|disegno.*poesia)/ },
+    { g: 'prima', id: 'p-coppie-additive', mid: 'mate', titolo: 'Le coppie additive', re: /coppie additive|coppia additiva|coppie che form/, idRe: /^p-lavoro-sul-quaderno-cerco/ },
+    { g: 'prima', id: 'p-frasi-s', mid: 'ita', titolo: 'Leggo e completo frasi con la S', re: /fras.*\bs\b|frasi con la s|scrivere frasi/, idRe: /^p-lavoro-sul-quaderno-frase/ },
+    { g: 'prima', id: 'p-lettera-s', mid: 'ita', titolo: 'La lettera S: la sento e la scrivo', re: /lettera s/, idRe: /^p-presentazione-lettera(?:-[23])?$/ },
+    { g: 'prima', id: 'p-numeri-linea', mid: 'mate', titolo: 'Numeri in ordine e sulla linea', re: /numeri in fila|esercizi sul libro di matematica|linea dei numeri/, idRe: /^p-(completiamo-pag-rosso|linea-dei-numeri)/ },
+    { g: 'prima', id: 'p-presentarsi', mid: 'ing', titolo: 'Hello! Mi presento', re: /presentarsi|mi presento|copertina del quaderno d inglese/, idRe: /^p-(copertina-quaderno-inglese-presentazione|hello-presentarsi)/ },
+    { g: 'prima', id: 'p-tessere', mid: 'ita', titolo: 'Compongo parole con le tessere', re: /tessere/, idRe: /^p-(esercitazione-tessere|tessere-parole)/ },
+    { g: 'prima', id: 'p-sensi', mid: 'sci', titolo: 'I cinque sensi', re: /cinque sensi|libretto dei sensi|libretto dei cinque sensi/, idRe: /^p-(finiamo-colorare-parte-libretto|libretto-cinque-sensi|sensi$)/ },
+    { g: 'prima', id: 'p-canzone-natale', mid: 'mus', kind: 'pratica', titolo: 'Cantiamo il Natale', re: /canzon.*natale/, idRe: /^p-(ripassiamo-canzone-natale|canzoni-natale)/ },
+    { g: 'prima', id: 'p-parole-natale', mid: 'ing', titolo: 'Parole di Natale in inglese', re: /parole di natale/, idRe: /^p-christmas-words/ },
+    { g: 'prima', id: 'p-poesia-natale', mid: 'ita', titolo: 'La poesia di Natale', re: /poesia/, idRe: /^p-(completamento-controllo-poesia-natale|poesia-di-natale)/ },
+    { g: 'prima', id: 'p-macchina-addizioni', mid: 'mate', titolo: 'La macchina delle addizioni', re: /macchina delle addizioni/, idRe: /^p-(macchine-addizioni|operiamo-macchine-addizioni)/ },
+    { g: 'prima', id: 'p-psicomotoria', mid: 'mot', kind: 'pratica', titolo: 'Il corpo in palestra', re: /percorsi in palestra|destra e sinistra/, idRe: /^p-psicomotoria/ },
+    { g: 'prima', id: 'p-amici', mid: 'mate', titolo: 'Gli amici del 10', re: /amici del 10|contiamo con le dita/, idRe: /^p-(amici-del-10|contiamo-dita-dieci|completiamo-sul-quaderno-amici|amici$)/ },
+    { g: 'prima', id: 'p-giorni', mid: 'sto', titolo: 'Ieri, oggi, domani', re: /ieri oggi domani/, idRe: /^p-(giorni-settimana|giorni$)/ },
+    { g: 'prima', id: 'p-sillabe-s', mid: 'ita', titolo: 'Le sillabe SA, SE, SI, SO, SU', re: /sa se si so su/, idRe: /^p-presentazione-sillabe(?:-2)?$/ },
+    { g: 'prima', id: 'p-topologici', mid: 'geo', titolo: 'Sopra, sotto, destra e sinistra', re: /sopra sotto|indicatori spaziali|destra e sinistra/, idRe: /^p-(esercizio-sugli-indicatori-spaziali|topologici$)/ },
+    // Quarta: gruppi stabili per competenza.
+    { g: 'quarta', id: 'q-aria', mid: 'sci', anyMid: true, titolo: 'L’aria e l’atmosfera', re: /aria.*atmosfera|atmosfera.*aria|l aria/, idRe: /^q-aria-atmosfera/ },
+    { g: 'quarta', id: 'q-racconto-sequenze', mid: 'ita', titolo: 'Racconto e scrivo in sequenza', re: /raccont.*fine settimana|racconto realistico|scrivere.*sequenze|scrittura guidata|sviluppando le sequenze|traccia delle domande/, idRe: /^q-(conversazione.*fine.*settimana|racconto-realistico|scrittura-guidata-sequenze|scrivere-scrittura-guidata-pag)/ },
+    { g: 'quarta', id: 'q-teatro', mid: 'civ', kind: 'pratica', titolo: 'Teatro: corpo, voce e ascolto', re: /teatro|recitare una storia/, idRe: /^q-(laboratorio-teatro|recitare-una-storia|recitiamo-storia-pag)/ },
+    { g: 'quarta', id: 'b-frazioni', mid: 'mate', titolo: 'Le frazioni', re: /frazion/, idRe: /^q-(frazioni|confrontare-frazioni|esercitazione-sul-confronto-tra)/ },
+    { g: 'quarta', id: 'q-pixel', mid: 'mate', titolo: 'Pixel art e coordinate', re: /pixel art/, idRe: /^q-pixel-art/ },
+    { g: 'quarta', id: 'q-albero-carta', mid: 'tec', kind: 'pratica', titolo: 'L’albero di carta riciclata', re: /albero di carta|albero.*riciclata|pieghe e assemblaggio/, idRe: /^q-(albero-di-carta|prosecuzione-dell-albero-natalizio)/ },
+    { g: 'quarta', id: 'q-avvento', mid: 'art', kind: 'pratica', titolo: 'Il calendario dell’Avvento', re: /avvento|bicchieri/, idRe: /^q-(calendario-avvento|decorazione-bicchieri)/ },
+    { g: 'quarta', id: 'q-lancio', mid: 'mot', kind: 'pratica', titolo: 'Lancio e ricezione', re: /lancio e ricezione|battaglia spaziale/, idRe: /^q-(lancio-ricezione|squadre-)/ },
+    { g: 'quarta', id: 'q-riscaldamento', mid: 'mot', kind: 'pratica', titolo: 'Corsa, equilibrio e riscaldamento', re: /riscaldamento|andature/, idRe: /^q-riscaldamento/ },
+    { g: 'quarta', id: 'q-batteria', mid: 'mus', kind: 'pratica', titolo: 'La batteria: parti e ritmo', re: /batteria/, idRe: /^q-(batteria|approfondimento-batteria)/ },
+    { g: 'quarta', id: 'q-vivaldi', mid: 'mus', kind: 'pratica', titolo: 'L’Autunno di Vivaldi', re: /vivaldi|maracas/, idRe: /^q-autunno-di-vivaldi/ },
+    { g: 'quarta', id: 'q-conseguenze', mid: 'civ', titolo: 'Le conseguenze di un gesto', re: /conseguenze di un gesto/, idRe: /^q-discussione-valutazione-conseguenze-gesto/ },
+    { g: 'quarta', id: 'q-infografica', mid: 'geo', titolo: 'Leggo infografiche, dati e tabelle', re: /infografica/, idRe: /^q-infografica/ },
+    { g: 'quarta', id: 'q-dizionario', mid: 'ita', titolo: 'Il dizionario e l’ordine alfabetico', re: /dizionario/, idRe: /^q-lettura-completamento-pag-libro-[23]$/ },
+    { g: 'quarta', id: 'b-reticolo', mid: 'geo', titolo: 'Il reticolo geografico', re: /reticolo geografico/, idRe: /^q-(reticolo-geografico|riepilogo-orale-dell-argomento)/ },
+    { g: 'quarta', id: 'b-acqua', mid: 'sci', titolo: 'Il ciclo dell’acqua', re: /ciclo dell acqua/, idRe: /^q-ciclo-dell-acqua/ },
+    { g: 'quarta', id: 'b-sumeri', mid: 'sto', titolo: 'I Sumeri', re: /sumeri/, idRe: /^q-sumeri-religione/ },
+  ];
+  const gruppoDi = (grade, u) => {
+    const t = norm(`${u.titolo} ${u.nota}`);
+    return GRUPPI.find((x) => x.g === grade && (x.anyMid || x.mid === u.mid)
+      && (x.re.test(t) || (x.idRe && x.idRe.test(u.id))));
+  };
+  const kindDi = (u, gruppo) => {
+    if (gruppo && gruppo.kind) return gruppo.kind;
+    if (['art', 'tec', 'mot'].includes(u.mid)) return 'pratica';
+    if (u.mid === 'mus' && /canzone|vivaldi|maracas|batteria|strument/.test(norm(`${u.titolo} ${u.nota}`))) return 'pratica';
+    if (u.mid === 'civ' && /teatro|laboratorio|recitare|drammatizz/.test(norm(`${u.titolo} ${u.nota}`))) return 'pratica';
+    return 'quiz';
+  };
+  const hash = (s) => {
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return (h >>> 0).toString(36);
+  };
+  const dataBreve = (u) => {
+    const d = dataDi(u);
+    return d ? `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}` : '';
+  };
+
+  function canonizza(grade, grezze) {
+    const buckets = new Map();
+    for (const u of grezze) {
+      const gruppo = gruppoDi(grade, u);
+      // Le varianti future con lo stesso titolo normalizzato si uniscono da sole.
+      const generico = norm(u.titolo)
+        .replace(/^(ripasso|ripassiamo|esercizi|esercizio|lavoro sul quaderno|continuazione|continuo)\s+/, '')
+        .trim();
+      const key = gruppo ? gruppo.id : `${u.mid}:${generico}`;
+      if (!buckets.has(key)) buckets.set(key, { gruppo, lista: [] });
+      buckets.get(key).lista.push(u);
+    }
+    const out = [];
+    for (const { gruppo, lista } of buckets.values()) {
+      // La base scritta a mano vince; altrimenti la prima unità in ordine stabile.
+      const ordinate = lista.slice().sort((a, b) => {
+        if (!!a._generata !== !!b._generata) return a._generata ? 1 : -1;
+        return String(a.id).localeCompare(String(b.id));
+      });
+      const base = ordinate[0];
+      const fonti = lista.map((u) => ({ id: u.id, titolo: u.titolo, dal: u.dal, nota: u.nota }))
+        .sort((a, b) => (dataDi(a) || 0) - (dataDi(b) || 0));
+      const ultima = fonti[fonti.length - 1] || { dal: base.dal };
+      const mid = (gruppo && gruppo.mid) || base.mid;
+      const mat = MATERIE.find((m) => m.id === mid);
+      const multi = lista.length > 1;
+      const id = gruppo ? gruppo.id : (multi ? `c-${mid}-${hash(`${mid}:${base.titolo}`)}` : base.id);
+      // Un item per prompt: le varianti quasi uguali non si ripetono nella stessa unità.
+      const visti = new Set(), items = [];
+      for (const u of ordinate) for (const it of u.items) {
+        const k = norm(it.prompt);
+        if (visti.has(k)) continue;
+        visti.add(k); items.push(it);
+      }
+      out.push(Object.assign({}, base, {
+        id, mid, materia: mat ? mat.nome : base.materia, icon: mat ? mat.icon : base.icon,
+        titolo: (gruppo && gruppo.titolo) || base.titolo,
+        dal: ultima.dal || base.dal,
+        nota: base.nota,
+        pagina: (ordinate.find((u) => u.pagina) || {}).pagina,
+        items,
+        kind: kindDi(base, gruppo),
+        fonti,
+        aliases: lista.map((u) => u.id),
+        revisione: base.stato || 'controlli automatici',
+      }));
+    }
+    return out;
+  }
+
+  const CLASSI = {
+    prima: canonizza('prima', PRIMA.map(unit)),
+    quarta: canonizza('quarta', QUARTA.map(unit)),
+  };
+  const ALIAS = {};
+  for (const [grade, lista] of Object.entries(CLASSI)) {
+    ALIAS[grade] = {};
+    for (const u of lista) for (const a of u.aliases) ALIAS[grade][a] = u.id;
+  }
+
   // Catalogo per la classe: unità pronte con generatore.
   function units(grade) {
     return (CLASSI[grade] || []).map((u) => Object.assign({}, u, { gen: gen(u) }));
   }
-  function unitById(grade, id) {
-    return units(grade).find((u) => u.id === id);
+  function canonicalId(grade, id) {
+    return (ALIAS[grade] && ALIAS[grade][id]) || id;
   }
-  // Materie che hanno almeno due unità: solo queste possono avere un compito di capitolo.
+  function unitById(grade, id) {
+    const cid = canonicalId(grade, id);
+    return units(grade).find((u) => u.id === cid);
+  }
+  // Le materie con compito di capitolo sono solo quelle con almeno due unità-quiz.
   function materie(grade) {
-    return MATERIE.map((m) => Object.assign({}, m, { units: units(grade).filter((u) => u.mid === m.id) }))
-      .filter((m) => m.units.length >= 2);
+    return MATERIE.map((m) => Object.assign({}, m, {
+      units: units(grade).filter((u) => u.mid === m.id && u.kind !== 'pratica'),
+    })).filter((m) => m.units.length >= 2);
   }
   const itemById = (u, id) => u.items.find((x) => x.id === id);
 
@@ -529,7 +662,7 @@ const ST = (() => {
   // Compito di fine capitolo: esercizi da più unità della stessa materia.
   function capitoloList(grade, mid) {
     const pool = [];
-    for (const u of units(grade).filter((x) => x.mid === mid)) for (const it of u.items) pool.push({ u, it });
+    for (const u of units(grade).filter((x) => x.mid === mid && x.kind !== 'pratica')) for (const it of u.items) pool.push({ u, it });
     return R.shuffle(pool).slice(0, CAPITOLO_LEN).map(({ u, it }, k) => ({
       id: `${mid}-c${k}`, name: u.titolo, icon: u.icon, unit: u, item: it, gen: genItem(u, it),
     }));
@@ -561,8 +694,33 @@ const ST = (() => {
     rec.later[itemId] = { s: next, d: iso(new Date(Date.now() + GIORNI[next] * 86400000)) };
   }
 
+  // Migrazione dolce: i vecchi id delle unità duplicate confluiscono in quelli canonici.
+  function migrateStore(store, grade) {
+    if (!store) return store;
+    const mergeRec = (a, b) => {
+      a.n = (a.n || 0) + (b.n || 0);
+      a.best = Math.max(a.best || 0, b.best || 0);
+      a.ripassi = (a.ripassi || 0) + (b.ripassi || 0);
+      a.fatte = (a.fatte || 0) + (b.fatte || 0);
+      if ((b.ultima || '') >= (a.ultima || '')) { a.last = b.last || a.last; a.ultima = b.ultima || a.ultima; }
+      a.later = Object.assign({}, a.later || {}, b.later || {});
+      a.visti = [...new Set([...(a.visti || []), ...(b.visti || [])])];
+      if (!a.open && b.open) a.open = b.open;
+      return a;
+    };
+    for (const u of CLASSI[grade] || []) {
+      for (const alias of u.aliases) {
+        if (alias === u.id || !store[alias]) continue;
+        store[u.id] = mergeRec(store[u.id] || { n: 0, best: 0, last: 0 }, store[alias]);
+        delete store[alias];
+      }
+    }
+    return store;
+  }
+
   return {
-    units, unitById, materie, itemById, verificaList, ripassaList, capitoloList,
+    units, unitById, canonicalId, migrateStore, materie, itemById,
+    verificaList, ripassaList, capitoloList,
     VERIFICA_LEN, CAPITOLO_LEN, voto, due, mark, oggi, MATERIE,
     settimana, calendario, passate, dataDi, isoD,
   };

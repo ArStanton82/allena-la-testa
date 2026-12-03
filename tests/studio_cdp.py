@@ -99,7 +99,7 @@ async def main():
             await c.ev("__app.startSession('prima', ['sequenze']); 1")
             ok('prima: anche gli esercizi in stampatello', await c.ev("getComputedStyle(document.querySelector('.prompt')).textTransform") == 'uppercase')
             # La voce esce dagli mp3 registrati, non da un servizio.
-            await c.ev("__app.kidHome('prima'); document.querySelector('#studio').click(); document.querySelectorAll('.unit-card[data-unit]')[0].click(); document.querySelector('#rip').click(); 1")
+            await c.ev("__app.kidHome('prima'); document.querySelector('#studio').click(); document.querySelectorAll('.unit-card[data-kind=\"quiz\"]')[0].click(); document.querySelector('#rip').click(); 1")
             atteso = await c.ev("!!window.AUDIO && !!window.AUDIO[__app.S().ex.prompt]")
             ok('prima: la domanda ha un mp3 registrato', atteso)
             await c.ev("document.querySelector('.say').click(); 1"); await asyncio.sleep(.4)
@@ -143,8 +143,8 @@ async def main():
             await c.shot('20-studio-settimana.png')
 
             # Dal giorno si parte subito: «Ripassa» con aiutini, «Verifica» senza.
-            oggi_unit = await c.ev("document.querySelector('.day.oggi .unit-card[data-unit]').dataset.unit")
-            await c.ev(f"document.querySelector('.day.oggi .unit-card[data-unit=\"{oggi_unit}\"] [data-rip]').click(); 1")
+            oggi_unit = await c.ev("document.querySelector('.day .unit-card[data-unit]').dataset.unit")
+            await c.ev(f"document.querySelector('.day .unit-card[data-unit=\"{oggi_unit}\"] [data-rip]').click(); 1")
             ok('dal giorno: «Ripassa» parte su quella lezione', await c.ev("__app.S() && __app.S().list[0].unit.id") == oggi_unit, oggi_unit)
             ok('dal giorno: il ripasso ha gli aiutini', await c.ev("!!document.querySelector('.hint-btn')"))
             await c.ev("__app.studioHome('quarta'); 1")
@@ -218,16 +218,16 @@ async def main():
             ok('unità già verificata oggi: lo dice', await c.ev("/già fatta oggi/.test(document.querySelector('#ver').textContent)"))
 
             # Ripresa di una verifica lasciata a metà.
-            await c.ev("__app.studioHome('quarta'); document.querySelectorAll('.unit-card[data-unit]')[2].click(); 1")
+            await c.ev("__app.studioHome('quarta'); document.querySelectorAll('.unit-card[data-kind=\"quiz\"]')[2].click(); 1")
             await c.ev("document.querySelector('#ver').click(); 1")
             await rispondi(c, True); await asyncio.sleep(.25)
             await c.ev("document.querySelector('.next-btn').click(); 1"); await asyncio.sleep(.3)
             await rispondi(c, False); await asyncio.sleep(.4)
             await c.ev("__app.studioHome('quarta'); 1")
-            interrotta = await c.ev("document.querySelectorAll('.unit-card[data-unit]')[2].dataset.unit")
+            interrotta = await c.ev("document.querySelectorAll('.unit-card[data-kind=\"quiz\"]')[2].dataset.unit")
             ok('home: badge “riprendi” sull’unità interrotta',
                await c.ev(f"!!document.querySelector('.unit-card[data-unit=\"{interrotta}\"] .badge:not(.due)')"))
-            await c.ev("document.querySelectorAll('.unit-card[data-unit]')[2].click(); 1")
+            await c.ev("document.querySelectorAll('.unit-card[data-kind=\"quiz\"]')[2].click(); 1")
             ok('unità: pulsante di ripresa', await c.ev("!!document.querySelector('#reso')"))
             await c.ev("document.querySelector('#reso').click(); 1")
             ok('ripresa: si riparte dal punto giusto', await c.ev("__app.S().i") == 2)

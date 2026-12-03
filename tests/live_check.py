@@ -62,6 +62,8 @@ async def main():
             ok('cinque etichette neutre', await ev("[...document.querySelectorAll('.kid-name')].map(e=>e.textContent).join('|')")
                == 'Prima elementare|Seconda elementare|Terza elementare|Quarta elementare|Quinta elementare')
             ok('nessun nome di minore nella pagina', await ev("!/Benedetta|Greta/.test(document.body.innerText)"))
+            ok('home: link al repository GitHub', await ev("document.querySelector('.foot a.repo')?.href") == 'https://github.com/ArStanton82/allena-la-testa')
+            ok('PWA: manifest collegato', (await ev("document.querySelector('link[rel=manifest]')?.href") or '').endswith('/manifest.webmanifest'))
             ok('quattro pallini di livello nel codice', await ev(
                 "__app.startSession('quarta', Array(2).fill('sudoku')); document.querySelector('.lvl').textContent") == 'livello ★☆☆☆')
             # Seconda: lettura ad alta voce attiva; Terza: no.
@@ -98,12 +100,12 @@ async def main():
             await ev("document.querySelector('#games').click(); 1")
             ok('quarta: elenco dei giochi', await ev("document.querySelectorAll('.cat-card').length") == await ev("__app.CATS.quarta.length"))
             ok('font della pagina servito', await ev("document.fonts.check('600 20px Fredoka')"))
-            await ev("__app.kidHome('quarta'); document.querySelector('#studio').click(); 1")
+            await ev("__app.kidHome('quarta'); document.querySelector('#studio').click(); document.querySelector('[data-vista=tutti]').click(); 1")
             n_un = await ev("document.querySelectorAll('.unit-card[data-unit]').length")
             ok('studio: unità pubblicate', n_un == await ev("ST.units('quarta').length") and n_un >= 12, n_un)
             ok('studio: compiti di capitolo', await ev("document.querySelectorAll('.unit-card.cap').length") == await ev("ST.materie('quarta').length"))
             ok('studio: pagine del libro', await ev("[...document.querySelectorAll('.unit-meta')].some(e => /libro p\\./.test(e.textContent))"))
-            await ev("document.querySelectorAll('.unit-card[data-unit]')[0].click(); document.querySelector('#ver').click(); 1")
+            await ev("document.querySelectorAll('.unit-card[data-kind=\"quiz\"]')[0].click(); document.querySelector('#ver').click(); 1")
             ok('studio: verifica da 8 esercizi', await ev("__app.S().list.length") == 8)
             ok('studio: nessun aiutino in verifica', await ev("!document.querySelector('.hint-btn')"))
             await ev("for (let k = 0; k < 8; k++) { __app.correct(); } 1")
