@@ -122,8 +122,8 @@ async def main():
                 await c.ev(f"document.querySelector('[data-unit=\"{u['id']}\"] .unit-title').click(); 1")
                 ok('unità: tutte le fonti conservate', await c.ev("document.querySelectorAll('.fonti li').length") == u['fonti'], u)
                 ok('unità: ID tecnico visibile', await c.ev("document.querySelector('.fonti code').textContent") == u['id'])
-            ok('alias: vecchio ID risolto', await c.ev("ST.canonicalId('quarta','q-laboratorio-teatro-maestro-massimo')") == 'q-teatro')
-            ok('alias: unitById non duplica', await c.ev("ST.unitById('quarta','q-laboratorio-teatro-maestro-massimo').id") == 'q-teatro')
+            ok('alias: vecchio ID risolto', await c.ev("ST.canonicalId('quarta','q-laboratorio-teatro-maestro-massimo-3')") == 'q-teatro')
+            ok('alias: unitById non duplica', await c.ev("ST.unitById('quarta','q-laboratorio-teatro-maestro-massimo-3').id") == 'q-teatro')
             ok('unità canoniche senza ID duplicati', await c.ev("new Set(ST.units('quarta').map(x => x.id)).size === ST.units('quarta').length"))
 
             # Scheda pratica: checklist reale, niente voto.
@@ -142,11 +142,11 @@ async def main():
 
             # Migrazione dei vecchi ID senza perdere i progressi.
             await c.ev("""(() => { const k=__app.DB().kids.quarta;
-              k.studio = { 'q-laboratorio-teatro-maestro-massimo': {n:2,best:7,last:6}, 'q-teatro': {n:1,best:8,last:8} };
+              k.studio = { 'q-laboratorio-teatro-maestro-massimo-3': {n:2,best:7,last:6}, 'q-teatro': {n:1,best:8,last:8} };
               delete k.studioMigratedV2; __app.studioHome('quarta'); return 1; })()""")
             rec = await c.ev("JSON.stringify(__app.DB().kids.quarta.studio['q-teatro'] || {})")
             ok('migrazione: vecchi progressi uniti nel canonico', rec.get('n') == 3 and rec.get('best') == 8, rec)
-            ok('migrazione: alias rimosso', await c.ev("!__app.DB().kids.quarta.studio['q-laboratorio-teatro-maestro-massimo']"))
+            ok('migrazione: alias rimosso', await c.ev("!__app.DB().kids.quarta.studio['q-laboratorio-teatro-maestro-massimo-3']"))
 
             # Ripresa generale dopo un reload/cambi schermata.
             await c.ev("__app.startSession('prima', ['sequenze','sequenze','sequenze']); __app.correct(); document.querySelector('.next-btn').click(); __app.home(); __app.kidHome('prima'); 1")
@@ -219,7 +219,7 @@ async def main():
                 await asyncio.sleep(.25)
             ok('PWA: service worker attivo', pronto)
             await c.ev("location.reload(); 1"); await asyncio.sleep(1.5)
-            ok('PWA: app shell in cache', await c.ev("caches.match('js/app.js?v=20261203b').then(r => !!r)"))
+            ok('PWA: app shell in cache', await c.ev("caches.match('js/app.js?v=20261207a').then(r => !!r)"))
             await c.send('Network.emulateNetworkConditions', {'offline': True, 'latency': 0, 'downloadThroughput': 0, 'uploadThroughput': 0})
             await c.send('Page.reload'); await asyncio.sleep(2)
             ok('PWA: ricarica offline', await c.ev("/Allena la testa/.test(document.body.innerText) && document.querySelectorAll('.kid-card').length === 5"))

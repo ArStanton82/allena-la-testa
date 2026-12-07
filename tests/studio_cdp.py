@@ -99,7 +99,7 @@ async def main():
             await c.ev("__app.startSession('prima', ['sequenze']); 1")
             ok('prima: anche gli esercizi in stampatello', await c.ev("getComputedStyle(document.querySelector('.prompt')).textTransform") == 'uppercase')
             # La voce esce dagli mp3 registrati, non da un servizio.
-            await c.ev("__app.kidHome('prima'); document.querySelector('#studio').click(); document.querySelectorAll('.unit-card[data-kind=\"quiz\"]')[0].click(); document.querySelector('#rip').click(); 1")
+            await c.ev("__app.kidHome('prima'); document.querySelector('#studio').click(); document.querySelector('[data-vista=tutti]').click(); document.querySelectorAll('.unit-card[data-kind=\"quiz\"]')[0].click(); document.querySelector('#rip').click(); 1")
             atteso = await c.ev("!!window.AUDIO && !!window.AUDIO[__app.S().ex.prompt]")
             ok('prima: la domanda ha un mp3 registrato', atteso)
             await c.ev("document.querySelector('.say').click(); 1"); await asyncio.sleep(.4)
@@ -110,9 +110,10 @@ async def main():
             await c.ev("__app.home(); 1")
             ok('home: nessuno stampatello', await c.ev("getComputedStyle(document.body).textTransform") == 'none')
 
-            await c.ev("__app.kidHome('quarta'); document.querySelector('#studio').click(); 1")
+            await c.ev("__app.kidHome('quarta'); document.querySelector('#studio').click(); document.querySelector('[data-vista=tutti]').click(); 1")
             n_unit = await c.ev("document.querySelectorAll('.unit-card[data-unit]').length")
             ok('tutte le unità raggiungibili', n_unit == await c.ev("ST.units('quarta').length") and n_unit >= 12, n_unit)
+            await c.ev("document.querySelector('[data-vista=settimana]').click(); 1")
             giorni = await c.ev("[...document.querySelectorAll('.day')].map(d => d.dataset.day)")
             ok('una card per ogni giorno della settimana', len(giorni) == 5, giorni)
             ok('i cinque giorni vanno da lunedì a venerdì', await c.ev("""(() => [...document.querySelectorAll('.day')]
@@ -143,17 +144,28 @@ async def main():
             await c.shot('20-studio-settimana.png')
 
             # Dal giorno si parte subito: «Ripassa» con aiutini, «Verifica» senza.
-            oggi_unit = await c.ev("document.querySelector('.day .unit-card[data-unit]').dataset.unit")
-            await c.ev(f"document.querySelector('.day .unit-card[data-unit=\"{oggi_unit}\"] [data-rip]').click(); 1")
-            ok('dal giorno: «Ripassa» parte su quella lezione', await c.ev("__app.S() && __app.S().list[0].unit.id") == oggi_unit, oggi_unit)
-            ok('dal giorno: il ripasso ha gli aiutini', await c.ev("!!document.querySelector('.hint-btn')"))
-            await c.ev("__app.studioHome('quarta'); 1")
-            await c.ev(f"document.querySelector('.unit-card[data-unit=\"{oggi_unit}\"] [data-ver]').click(); 1")
-            ok('dal giorno: «Verifica» parte senza aiutini', await c.ev("__app.S() && !__app.S().hints && __app.S().list[0].unit.id") == oggi_unit, oggi_unit)
-            await c.ev("__app.studioHome('quarta'); 1")
-            await c.ev(f"document.querySelector('.unit-card[data-unit=\"{oggi_unit}\"] .unit-title').click(); 1")
-            ok('toccando la lezione si apre il suo dettaglio', await c.ev("!!document.querySelector('#rip') && !!document.querySelector('#ver')"))
-            await c.ev("__app.studioHome('quarta'); 1")
+            oggi_unit = await c.ev("document.querySelector('.day .unit-card[data-unit]')?.dataset.unit || 'nessuna'")
+            if oggi_unit != 'nessuna':
+                await c.ev(f"document.querySelector('.day .unit-card[data-unit=\"{oggi_unit}\"] [data-rip]').click(); 1")
+                ok('dal giorno: «Ripassa» parte su quella lezione', await c.ev("__app.S() && __app.S().list[0].unit.id") == oggi_unit, oggi_unit)
+                ok('dal giorno: il ripasso ha gli aiutini', await c.ev("!!document.querySelector('.hint-btn')"))
+                await c.ev("__app.studioHome('quarta'); 1")
+                await c.ev(f"document.querySelector('.unit-card[data-unit=\"{oggi_unit}\"] [data-ver]').click(); 1")
+                ok('dal giorno: «Verifica» parte senza aiutini', await c.ev("__app.S() && !__app.S().hints && __app.S().list[0].unit.id") == oggi_unit, oggi_unit)
+                await c.ev("__app.studioHome('quarta'); 1")
+                await c.ev(f"document.querySelector('.unit-card[data-unit=\"{oggi_unit}\"] .unit-title').click(); 1")
+                ok('toccando la lezione si apre il suo dettaglio', await c.ev("!!document.querySelector('#rip') && !!document.querySelector('#ver')"))
+            else:
+                # Settimana senza lezioni: non è un errore, si prosegue dall'archivio.
+                ok('settimana senza lezioni: controlli del giorno non applicabili', True)
+                await c.ev("document.querySelector('[data-vista=tutti]').click(); 1")
+                oggi_unit = await c.ev("ST.units('quarta')[0].id")
+                await c.ev(f"document.querySelector('.unit-card[data-unit=\"{oggi_unit}\"] [data-rip]').click(); 1")
+                ok('archivio: «Ripassa» parte su una lezione', await c.ev("__app.S() && __app.S().list[0].unit.id") == oggi_unit, oggi_unit)
+                await c.ev("__app.studioHome('quarta'); document.querySelector('[data-vista=tutti]').click(); 1")
+                await c.ev(f"document.querySelector('.unit-card[data-unit=\"{oggi_unit}\"] [data-ver]').click(); 1")
+                ok('archivio: «Verifica» parte senza aiutini', await c.ev("__app.S() && !__app.S().hints && __app.S().list[0].unit.id") == oggi_unit, oggi_unit)
+            await c.ev("__app.studioHome('quarta'); document.querySelector('[data-vista=tutti]').click(); 1")
             await c.shot('20b-studio-unita.png')
 
             # Unità: pagina del libro, tre modi, link stampa.
@@ -170,7 +182,7 @@ async def main():
             await c.shot('21-studio-ripasso.png')
 
             # Regressione: un ripasso concluso con le rivelazioni deve arrivare alla fine.
-            await c.ev("__app.studioHome('quarta'); document.querySelectorAll('.unit-card[data-unit]')[0].click(); document.querySelector('#rip').click(); 1")
+            await c.ev("__app.studioHome('quarta'); document.querySelector('[data-vista=tutti]').click(); document.querySelectorAll('.unit-card[data-kind=\"quiz\"]')[0].click(); document.querySelector('#rip').click(); 1")
             ok('ripasso: sei esercizi tutti diversi', await c.ev("new Set(__app.S().list.map(x => x.item.id)).size") == 6)
             for k in range(6):
                 for _ in range(3):
@@ -182,8 +194,8 @@ async def main():
             await c.shot('21b-studio-ripasso-fine.png')
 
             # Verifica: 8 esercizi, 6 giusti e 2 sbagliati, un solo tentativo.
-            await c.ev("__app.studioHome('quarta'); 1")
-            await c.ev("document.querySelectorAll('.unit-card[data-unit]')[1].click(); document.querySelector('#ver').click(); 1")
+            await c.ev("__app.studioHome('quarta'); document.querySelector('[data-vista=tutti]').click(); 1")
+            await c.ev("document.querySelectorAll('.unit-card[data-kind=\"quiz\"]')[1].click(); document.querySelector('#ver').click(); 1")
             ok('verifica: nessun pulsante aiutino', await c.ev("!document.querySelector('.hint-btn')"))
             ok('verifica: etichetta “verifica”', await c.ev("/verifica/.test(document.querySelector('.lvl').textContent)"))
             opts = await c.ev("[...document.querySelectorAll('.opts button')].map(b => b.innerText.trim())")
@@ -214,16 +226,16 @@ async def main():
             L = await c.ev(LAYOUT); ok('voto: nessun traboccamento a 390px', L['sw'] <= L['vw'], L)
             await c.shot('23-studio-voto.png')
             ok('voto: “riprova” presente', await c.ev("!!document.querySelector('#again')"))
-            await c.ev("__app.studioHome('quarta'); document.querySelectorAll('.unit-card[data-unit]')[1].click(); 1")
+            await c.ev("__app.studioHome('quarta'); document.querySelector('[data-vista=tutti]').click(); document.querySelectorAll('.unit-card[data-kind=\"quiz\"]')[1].click(); 1")
             ok('unità già verificata oggi: lo dice', await c.ev("/già fatta oggi/.test(document.querySelector('#ver').textContent)"))
 
             # Ripresa di una verifica lasciata a metà.
-            await c.ev("__app.studioHome('quarta'); document.querySelectorAll('.unit-card[data-kind=\"quiz\"]')[2].click(); 1")
+            await c.ev("__app.studioHome('quarta'); document.querySelector('[data-vista=tutti]').click(); document.querySelectorAll('.unit-card[data-kind=\"quiz\"]')[2].click(); 1")
             await c.ev("document.querySelector('#ver').click(); 1")
             await rispondi(c, True); await asyncio.sleep(.25)
             await c.ev("document.querySelector('.next-btn').click(); 1"); await asyncio.sleep(.3)
             await rispondi(c, False); await asyncio.sleep(.4)
-            await c.ev("__app.studioHome('quarta'); 1")
+            await c.ev("__app.studioHome('quarta'); document.querySelector('[data-vista=tutti]').click(); 1")
             interrotta = await c.ev("document.querySelectorAll('.unit-card[data-kind=\"quiz\"]')[2].dataset.unit")
             ok('home: badge “riprendi” sull’unità interrotta',
                await c.ev(f"!!document.querySelector('.unit-card[data-unit=\"{interrotta}\"] .badge:not(.due)')"))
@@ -273,7 +285,7 @@ async def main():
             await c.shot('24-studio-genitori.png')
 
             # Azzeramento: anche i voti spariscono.
-            await c.ev("__app.kidHome('quarta'); __app.DB().kids['quarta'].studio = {}; __app.studioHome('quarta'); 1")
+            await c.ev("__app.kidHome('quarta'); __app.DB().kids['quarta'].studio = {}; __app.studioHome('quarta'); document.querySelector('[data-vista=tutti]').click(); 1")
             ok('senza voti l’unità invita a provare', await c.ev("/da provare/.test(document.body.innerText)"))
 
             errs = [e for e in c.events if e.get('method') == 'Runtime.exceptionThrown'

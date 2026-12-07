@@ -5,7 +5,10 @@ const GP = (() => {
   // 1. Sequenze: quale disegno viene dopo?
   const SEQ_EMOJI = ['🔴', '🔵', '🟡', '🟢', '⭐', '❤️', '🍎', '🍌', '🐶', '🐱', '🌸', '🚗', '🌙', '🎈'];
   const SEQ_UNITS = { 1: ['AB'], 2: ['ABC', 'AAB', 'ABB'], 3: ['AABB', 'ABCC', 'AABC', 'ABAC'],
-    4: ['ABAC', 'ABCB', 'AABBC', 'ABBCC'] };
+    4: ['ABAC', 'ABCB', 'AABBC', 'ABBCC'],
+    5: ['AABBC', 'ABCCB', 'AABCC', 'ABCAC'],
+    6: ['AABBCC', 'ABCCBA', 'ABCACB', 'AABCB'],
+    7: ['ABCDABC', 'AABBCCD', 'ABCDDCB'] };
   function sequenze(level) {
     const unit = R.pick(SEQ_UNITS[level]);
     const letters = [...new Set(unit)];
@@ -49,11 +52,11 @@ const GP = (() => {
     { n: 'animali con le ali', e: ['🐦', '🦋', '🐝', '🦉', '🦇', '🦆'], out: ['🐘', '🐢', '🐍'], why: 'non ha le ali' },
   ];
   function intruso(level) {
-    const k = level === 1 ? 3 : level === 4 ? 5 : 4;
+    const k = level === 1 ? 3 : level <= 3 ? 4 : level === 4 ? 5 : level === 5 ? 6 : level === 6 ? 7 : 8;
     let ins, out, name, why;
-    if (level >= 3 && Math.random() < (level === 4 ? 1 : 0.75)) {
+    if (level >= 3 && level <= 6 && Math.random() < (level === 4 ? 1 : 0.75)) {
       const g = R.pick(SUBTLE);
-      ins = R.sample(g.e, k); out = R.pick(g.out); name = g.n; why = g.why;
+      ins = R.sample(g.e, Math.min(k, g.e.length)); out = R.pick(g.out); name = g.n; why = g.why;
     } else {
       const a = R.pick(GROUPS);
       const food = ['frutti', 'verdure'];
@@ -62,7 +65,7 @@ const GP = (() => {
       if (level < 3 && food.includes(a.n)) others = others.filter((g) => !food.includes(g.n));
       if (level >= 3 && food.includes(a.n)) others = GROUPS.filter((g) => g !== a && food.includes(g.n));
       const b = R.pick(others);
-      ins = R.sample(a.e, k); out = R.pick(b.e); name = a.n; why = `non è ${a.one}`;
+      ins = R.sample(a.e, Math.min(k, a.e.length)); out = R.pick(b.e); name = a.n; why = `non è ${a.one}`;
     }
     const opts = R.shuffle([...ins, out]);
     return {
@@ -82,7 +85,10 @@ const GP = (() => {
     if (level === 1) { a = R.int(1, 5); b = a + R.int(3, 4); }
     else if (level === 2) { a = R.int(3, 7); b = a + R.int(1, 2); }
     else if (level === 3) { a = R.int(5, 9); b = a + 1; }
-    else { a = R.int(7, 11); b = a + 1; }
+    else if (level === 4) { a = R.int(7, 11); b = a + 1; }
+    else if (level === 5) { a = R.int(12, 40); b = a + R.int(1, 2); }
+    else if (level === 6) { a = R.int(25, 70); b = a + R.int(1, 2); }
+    else { a = R.int(50, 120); b = a + R.int(1, 2); }
     const more = level === 1 ? true : Math.random() < 0.5;
     const g = R.shuffle([a, b]);
     const target = more ? Math.max(a, b) : Math.min(a, b);
@@ -110,12 +116,22 @@ const GP = (() => {
       const back = Math.random() < 0.35;
       if (back) { const s = R.pick([10, 9, 12]); seq = R.range(5).map((i) => s - 2 * i); }
       else { const s = R.int(1, 4); seq = R.range(5).map((i) => s + 2 * i); }
-    } else {
+    } else if (level === 4) {
       const back = Math.random() < 0.5;
       if (back) { const s = R.pick([17, 18, 20]); seq = R.range(5).map((i) => s - 3 * i); }
       else { const s = R.int(1, 6); seq = R.range(5).map((i) => s + 3 * i); }
+    } else if (level === 5) {
+      const s = R.int(1, 10); seq = R.range(5).map((i) => s + 4 * i);
+    } else if (level === 6) {
+      const back = Math.random() < 0.5;
+      if (back) { const s = R.pick([24, 29, 35]); seq = R.range(5).map((i) => s - 5 * i); }
+      else { const s = R.int(1, 8); seq = R.range(5).map((i) => s + 5 * i); }
+    } else {
+      const salto = R.pick([4, 5, 10]), back = Math.random() < 0.5;
+      const s = back ? R.int(40, 60) : R.int(1, 10);
+      seq = R.range(5).map((i) => s + (back ? -1 : 1) * salto * i);
     }
-    const miss = level === 1 ? R.int(3, 4) : R.int(1, 3);
+    const miss = level === 1 ? R.int(3, 4) : level === 7 ? R.int(1, 4) : R.int(1, 3);
     const ans = seq[miss];
     const step = seq[1] - seq[0];
     const trap = [...new Set([ans, ans + 1, ans - 1 >= 0 ? ans - 1 : ans + 2])];
@@ -153,22 +169,31 @@ const GP = (() => {
     [['👶', 'la neonata'], ['🧒', 'la bambina'], ['👩', 'la donna'], ['🧓', 'la nonna']],
     [['🍞', 'il pane'], ['🥪', 'il panino'], ['🎒', 'nello zaino'], ['🏫', 'mangiato a scuola']],
     [['🎨', 'i colori'], ['✏️', 'il disegno'], ['🖼️', 'nel quadro'], ['🎁', 'regalato']],
+    [['🥛', 'il latte'], ['🧀', 'il formaggio'], ['🍕', 'sulla pizza'], ['😋', 'mangiata']],
+    [['☁️', 'le nuvole'], ['🌧️', 'la pioggia'], ['🌈', 'l’arcobaleno'], ['☀️', 'il sole']],
+    [['📚', 'i libri'], ['📖', 'si legge'], ['✍️', 'si scrive'], ['🎓', 'si impara']],
+    [['🧶', 'la lana'], ['🧵', 'il filo'], ['🧣', 'la sciarpa'], ['🥶', 'il freddo']],
+    [['🌾', 'il grano'], ['🌽', 'il mais'], ['🍿', 'i popcorn'], ['🎬', 'il film']],
+    [['🧊', 'il ghiaccio'], ['💧', 'l’acqua'], ['🌊', 'il ruscello'], ['🏞️', 'il fiume']],
   ];
   function storie(level) {
-    const st = R.pick(level === 4 ? STORIE4 : STORIES);
-    const miss = level === 1 ? 2 : level === 2 ? 1 : level === 3 ? 0 : R.pick([1, 2]);
+    const st = R.pick(level >= 4 ? STORIE4 : STORIES);
+    const reverse = level >= 5;
+    const miss = level === 1 ? 2 : level === 2 ? 1 : level === 3 ? 0
+      : level === 4 ? R.pick([1, 2]) : level === 5 ? 1 : level === 6 ? 2 : R.pick([0, 1, 2, 3]);
     const ans = st[miss][0];
     const pool = [...new Set([...STORIES, ...STORIE4].filter((s) => s !== st).flat().map((x) => x[0]).filter((e) => !st.some((x) => x[0] === e)))];
     const opts = R.shuffle([ans, ...R.sample(pool, 2)]);
     const shown = st.map((x, i) => (i === miss ? '❓' : x[0]));
+    const display = reverse ? shown.slice().reverse() : shown;
     return {
       type: 'choice', big: true,
-      prompt: 'Cosa manca nella storia?',
-      speak: 'Guarda la storia, da sinistra a destra. Cosa manca al posto del punto interrogativo?',
-      body: `<div class="row big story">${shown.map((e) => `<span class="tok">${e}</span>`).join('<span class="arrow">➜</span>')}</div>`,
+      prompt: reverse ? 'La storia è scritta all’indietro: cosa manca?' : 'Cosa manca nella storia?',
+      speak: reverse ? 'Attenzione: la storia va letta da destra a sinistra. Cosa manca?' : 'Guarda la storia, da sinistra a destra. Cosa manca al posto del punto interrogativo?',
+      body: `<div class="row big story">${display.map((e) => `<span class="tok">${e}</span>`).join('<span class="arrow">➜</span>')}</div>`,
       options: opts.map((e) => ({ html: e })), answer: opts.indexOf(ans),
-      hints: ['Racconta la storia: cosa succede all’inizio, cosa alla fine?',
-        miss === 0 ? 'Cosa c’era prima di tutto?' : miss === 1 ? 'Cosa succede in mezzo?' : 'Come finisce la storia?'],
+      hints: [reverse ? 'Racconta la storia al contrario, partendo dalla fine.' : 'Racconta la storia: cosa succede all’inizio, cosa alla fine?',
+        miss === 0 ? 'Cosa c’era prima di tutto?' : miss === st.length - 1 ? 'Come finisce la storia?' : 'Cosa succede in mezzo?'],
       explain: `${st.map((x) => `${x[1]} ${x[0]}`).join(', poi ')}: qui manca ${st[miss][1]} ${st[miss][0]}.`,
     };
   }
@@ -179,9 +204,10 @@ const GP = (() => {
     const base = R.shuffle([[0, 1, 2], [1, 2, 0], [2, 0, 1]]);
     const p = R.shuffle([0, 1, 2]);
     const grid = base.map((r) => p.map((c) => r[c]));
-    const nh = level === 1 ? 1 : level === 2 ? 3 : level === 3 ? 5 : 6;
+    const nh = level === 1 ? 1 : level === 2 ? 3 : level === 3 ? 5
+      : level === 4 ? 6 : level === 5 ? 6 : 7;
     let best = null;
-    for (let t = 0; t < 600 && !best; t++) {
+    for (let t = 0; t < 1200 && !best; t++) {
       const hidden = R.sample(R.range(9), nh);
       const ask = hidden[0];
       const r = Math.floor(ask / 3), c = ask % 3;
@@ -194,9 +220,12 @@ const GP = (() => {
       if (level === 2 && !full) continue;
       if (level === 3 && full && t < 500) continue;
       if (level === 4 && full) continue;
+      if (level >= 5 && full) continue;
+      if (level === 5 && (!rowK.length || !colK.length)) continue;
+      if (level === 7 && (!rowK.length || !colK.length)) continue;
       best = { hidden, ask, rowK, colK, ans: cand[0] };
     }
-    if (!best) return griglie(3);
+    if (!best) return griglie(Math.max(3, level - 2));
     const { hidden, ask, rowK, colK, ans } = best;
     const cells = R.range(9).map((i) => {
       const v = grid[Math.floor(i / 3)][i % 3];

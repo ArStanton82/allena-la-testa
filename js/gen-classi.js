@@ -63,7 +63,8 @@ const GC = (() => {
     const base = R.shuffle([[0, 1, 2], [1, 2, 0], [2, 0, 1]]);
     const p = R.shuffle([0, 1, 2]);
     const grid = base.map((r) => p.map((c) => r[c]));
-    const nh = level === 1 ? 1 : level === 2 ? 3 : level === 3 ? 5 : 6;
+    const nh = level === 1 ? 1 : level === 2 ? 3 : level === 3 ? 5 : level === 4 ? 6
+      : level === 5 ? 6 : 7;
     let best = null;
     for (let t = 0; t < 900 && !best; t++) {
       const hidden = R.sample(R.range(9), nh);
@@ -77,7 +78,7 @@ const GC = (() => {
       const full = rowK.length === 2 || colK.length === 2;
       if (level === 2 && !full) continue;
       if (level === 3 && full && t < 650) continue;
-      if (level === 4 && full) continue;
+      if (level >= 4 && full) continue;
       best = { hidden, ask, rowK, colK, ans: cand[0] };
     }
     if (!best) return latin3(3, sy);
@@ -100,8 +101,105 @@ const GC = (() => {
     };
   }
 
+  // Successioni per i livelli 5-7: regole nuove o intrecciate, con numeri più grandi.
+  function hardSeq(level, scale) {
+    const s = Math.max(1, scale | 0);
+    const t = R.pick(level === 5 ? ['altmul', 'fib', 'sq']
+      : level === 6 ? ['cube', 'inter2', 'fib'] : ['inter2', 'altmul', 'cube']);
+    let seq, ans, rule, hint2;
+    if (t === 'fib') {
+      const a = R.int(1, 2 + s), b = R.int(a, 4 + s);
+      seq = [a, b];
+      for (let i = 2; i < 6; i++) seq.push(seq[i - 1] + seq[i - 2]);
+      ans = seq[5] + seq[4];
+      rule = `Ogni numero è la somma dei due precedenti: ${seq[4]} + ${seq[5]} = ${ans}.`;
+      hint2 = 'Guarda tre numeri vicini: il terzo come si ottiene dai primi due?';
+    } else if (t === 'altmul') {
+      const a = R.int(2, 3 + s), b = R.int(1, 4 + s), start = R.int(1, 3 + s);
+      seq = [start];
+      for (let i = 1; i < 6; i++) seq.push(i % 2 ? seq[i - 1] * a : seq[i - 1] + b);
+      ans = seq[5] + b;
+      rule = `Si alternano due operazioni: ×${a}, poi +${b}, e così via. Dopo ×${a} tocca a +${b}.`;
+      hint2 = 'Le differenze non bastano: guarda una operazione sì e una no.';
+    } else if (t === 'cube') {
+      const n0 = R.int(1, 2 + s);
+      seq = R.range(6).map((i) => (n0 + i) ** 3);
+      ans = (n0 + 6) ** 3;
+      rule = `Sono i cubi dei numeri da ${n0} in poi: il prossimo è ${n0 + 6}×${n0 + 6}×${n0 + 6}.`;
+      hint2 = 'Prova a scrivere ogni numero come un numero moltiplicato tre volte per sé stesso.';
+    } else if (t === 'sq') {
+      const n0 = R.int(2, 3 + s);
+      seq = R.range(6).map((i) => (n0 + i) ** 2);
+      ans = (n0 + 6) ** 2;
+      rule = `Sono i quadrati dei numeri da ${n0} in poi: il prossimo è ${n0 + 6}×${n0 + 6}.`;
+      hint2 = 'Prova la radice: ogni numero è un numero moltiplicato per sé stesso.';
+    } else {
+      const a0 = R.int(1, 3 + s), ka = R.int(1, 2 + s);
+      const b0 = R.int(8, 15 + s * 3), kb = R.int(2, 4 + s);
+      const c0 = R.int(20, 30 + s * 4), kc = R.int(2, 5 + s);
+      seq = R.range(7).map((i) => (i % 3 === 0 ? a0 + ka * (i / 3)
+        : i % 3 === 1 ? b0 + kb * ((i - 1) / 3) : c0 + kc * ((i - 2) / 3)));
+      ans = b0 + kb * 2;
+      rule = `Sono tre successioni intrecciate: una aggiunge ${ka}, una ${kb}, una ${kc}. Il prossimo numero appartiene alla seconda.`;
+      hint2 = 'Guarda i numeri a salti di tre: 1°, 4°, 7°… poi 2°, 5°… e 3°, 6°…';
+    }
+    return { seq, ans, rule, hint2 };
+  }
+
+  // Ai livelli 5-7 le banche scritte a mano diventano sfide multiple: due o tre
+  // quesiti insieme, con meno aiutini. Così anche detective, vero/falso e analogie
+  // hanno livelli oltre il 4 senza inventare risposte non verificate.
+  function sfidaItems(list, level, kid) {
+    const base = 4;
+    const n = level === 7 ? 3 : 2;
+    const items = [];
+    for (let i = 0; i < n; i++) items.push(pickItem(list, base, kid.seen));
+    return items;
+  }
+  function sfidaOptions(correct, alternatives) {
+    const key = (a) => a.join(' § ');
+    const liste = correct.map((v, i) => [v, ...alternatives[i]]);
+    const tutte = [];
+    const rec = (pref, i) => {
+      if (i === liste.length) { tutte.push(pref); return; }
+      for (const v of liste[i]) rec([...pref, v], i + 1);
+    };
+    rec([], 0);
+    const sbagliate = tutte.filter((c) => key(c) !== key(correct));
+    const scelte = R.shuffle([correct, ...R.shuffle(sbagliate).slice(0, 3)]);
+    const marca = ['①', '②', '③'];
+    return {
+      options: scelte.map((c) => opt(c.map((v, i) => `${marca[i]} ${v}`).join(' · '))),
+      answer: scelte.findIndex((c) => key(c) === key(correct)),
+    };
+  }
+  function sfidaTesti(level, items) {
+    const primo = (items[0].hints || [])[0] || 'Risolvi una domanda alla volta e scrivi quello che sai.';
+    const hints = level === 5
+      ? items.map((it) => (it.hints || [])[0]).filter(Boolean).slice(0, 3)
+      : level === 6 ? [primo] : ['Dividi la sfida in passaggi: risolvi una domanda alla volta.'];
+    return {
+      hints: hints.length ? hints : [primo],
+      explain: items.map((it, i) => `${i + 1}) ${it.explain}`).join(' '),
+    };
+  }
+  function sfidaBody(items, testo) {
+    return `<div class="sfida">${items.map((it, i) => `<p><b>${i + 1}.</b> ${testo(it)}</p>`).join('')}</div>`;
+  }
+
   // Esercizi scritti a mano: una sola risposta, aiutino di ripiego sempre presente.
   function bankChoice(list, level, kid) {
+    if (level >= 5) {
+      const items = sfidaItems(list, level, kid);
+      const correct = items.map((it) => it.opts[it.a]);
+      const alt = items.map((it) => it.opts.filter((_, i) => i !== it.a));
+      return {
+        type: 'choice', id: `sfida-${level}-${items.map((x) => x.id).join('-')}`,
+        prompt: 'Più enigmi in uno: scegli la combinazione di risposte giusta.',
+        body: sfidaBody(items, (it) => it.q),
+        ...sfidaOptions(correct, alt), ...sfidaTesti(level, items),
+      };
+    }
     const it = pickItem(list, level, kid.seen);
     return {
       type: 'choice', id: it.id, prompt: it.q, body: '',
@@ -111,6 +209,17 @@ const GC = (() => {
     };
   }
   function bankVF(list, level, kid) {
+    if (level >= 5) {
+      const items = sfidaItems(list, level, kid);
+      const correct = items.map((it) => SI_NO_NSP[it.a]);
+      const alt = items.map((it) => SI_NO_NSP.filter((_, i) => i !== it.a));
+      return {
+        type: 'choice', id: `sfida-${level}-${items.map((x) => x.id).join('-')}`,
+        prompt: 'Più domande insieme: scegli la combinazione di risposte giusta.',
+        body: sfidaBody(items, (it) => it.q),
+        ...sfidaOptions(correct, alt), ...sfidaTesti(level, items),
+      };
+    }
     const it = pickItem(list, level, kid.seen);
     return {
       type: 'choice', id: it.id, prompt: it.q, body: '',
@@ -120,6 +229,18 @@ const GC = (() => {
     };
   }
   function bankAnalogie(list, level, kid) {
+    if (level >= 5) {
+      const items = sfidaItems(list, level, kid);
+      const testo = (it) => `${it.q[0]} sta a ${it.q[1].toLowerCase()} come ${it.q[2].toLowerCase()} sta a …?`;
+      const correct = items.map((it) => it.a);
+      const alt = items.map((it) => it.opts.filter((x) => x !== it.a));
+      return {
+        type: 'choice', id: `sfida-${level}-${items.map((x) => x.id).join('-')}`,
+        prompt: 'Più analogie in una: completa tutte le coppie.',
+        body: sfidaBody(items, testo),
+        ...sfidaOptions(correct, alt), ...sfidaTesti(level, items),
+      };
+    }
     const it = pickItem(list, level, kid.seen);
     const opts = R.shuffle(it.opts);
     const [x, y, z] = it.q;
@@ -133,13 +254,17 @@ const GC = (() => {
     };
   }
 
-  return { opt, uniq, row, eqs, numOpts, emoOpts, fruitChain, latin3, bankChoice, bankVF, bankAnalogie };
+  return { opt, uniq, row, eqs, numOpts, emoOpts, fruitChain, latin3, hardSeq, bankChoice, bankVF, bankAnalogie };
 })();
 
 // =============================================================== SECONDA ===
 const G2 = (() => {
   const EM = ['🔴', '🔵', '🟡', '🟢', '⭐', '🍎', '🐶', '🌸', '🚗', '🎈', '🟣', '🟠', '🧩', '🚀', '🐸', '🍇', '🦋', '🌙'];
-  const UNITS = { 1: ['AB', 'ABC'], 2: ['AAB', 'ABB', 'ABBA', 'ABBB'], 3: ['AABB', 'ABAC', 'ABCB', 'AABC'], 4: ['ABAC', 'ABCB', 'AABBC', 'ABBCC', 'ABCAB'] };
+  const UNITS = { 1: ['AB', 'ABC'], 2: ['AAB', 'ABB', 'ABBA', 'ABBB'], 3: ['AABB', 'ABAC', 'ABCB', 'AABC'],
+    4: ['ABAC', 'ABCB', 'AABBC', 'ABBCC', 'ABCAB'],
+    5: ['AABBC', 'ABCCB', 'AABCC', 'ABCAC'],
+    6: ['AABBCC', 'ABCCBA', 'ABCACB', 'AABCB'],
+    7: ['ABCDABC', 'AABBCCD', 'ABCDDCB'] };
 
   function sequenze(level) {
     const unit = R.pick(UNITS[level]);
@@ -178,7 +303,7 @@ const G2 = (() => {
     { n: 'cose fredde', e: ['❄️', '🧊', '🍦', '⛄', '🥶', '🍧'], out: ['🔥', '☀️', '☕', '🌶️'], why: 'non è freddo' },
   ];
   function intruso(level) {
-    const k = level === 1 ? 3 : level === 4 ? 5 : 4;
+    const k = level === 1 ? 3 : level <= 3 ? 4 : level === 4 ? 5 : level === 5 ? 6 : level === 6 ? 7 : 8;
     let cat, out, why;
     if (level >= 3) {
       cat = R.pick(SUBTLE); out = R.pick(cat.out); why = cat.why;
@@ -187,7 +312,7 @@ const G2 = (() => {
       const b = R.pick(SIMPLE.filter((g) => g !== cat));
       out = R.pick(b.e); why = `non è ${cat.one}`;
     }
-    const ins = R.sample(cat.e, k);
+    const ins = R.sample(cat.e, Math.min(k, cat.e.length));
     const all = R.shuffle([...ins, out]);
     return {
       type: 'choice', big: true, prompt: 'Chi è l’intruso?',
@@ -199,12 +324,10 @@ const G2 = (() => {
   }
 
   function salti(level) {
-    const step = level === 1 ? 1 : level === 2 ? 2 : level === 3 ? 5 : 10;
+    const step = [1, 2, 5, 10, 20, 25, 50][level - 1];
     const back = level >= 2 && Math.random() < 0.35;
-    const start = level === 1 ? R.int(1, 10)
-      : level === 2 ? (back ? R.int(16, 30) : R.int(1, 20))
-        : level === 3 ? (back ? R.int(40, 70) : R.int(1, 40))
-          : (back ? R.int(60, 95) : R.int(1, 40));
+    const start = back ? R.int(step * (level >= 5 ? 6 : 3), step * (level >= 5 ? 7 : 4))
+      : R.int(1, level <= 4 ? 10 + level * 10 : 20 + level * 5);
     const seq = R.range(6).map((i) => start + (back ? -step : step) * i);
     const miss = level === 1 ? 5 : R.int(1, 4);
     const ans = seq[miss], prev = seq[miss - 1];
@@ -231,18 +354,22 @@ const G2 = (() => {
   ];
   function storie(level) {
     const st = R.pick(ST);
-    const miss = level === 1 ? 3 : level === 2 ? 2 : level === 3 ? 0 : R.pick([1, 2]);
+    const reverse = level >= 5;
+    const miss = level === 1 ? 3 : level === 2 ? 2 : level === 3 ? 0
+      : level === 4 ? R.pick([1, 2]) : level === 5 ? 1 : level === 6 ? 2 : R.pick([0, 1, 2, 3]);
     const ans = st[miss][0];
     const cur = st.map((x) => x[0]);
     const pool = GC.uniq(ST.flat().map((x) => x[0]).filter((e) => !cur.includes(e)));
     const o = GC.emoOpts(ans, pool, 3);
     const shown = st.map((x, i) => (i === miss ? '❓' : x[0]));
+    const display = reverse ? shown.slice().reverse() : shown;
     return {
-      type: 'choice', big: true, prompt: 'Cosa manca nella storia?',
-      speak: 'Guarda la storia da sinistra a destra. Cosa manca al posto del punto interrogativo?',
-      body: `<div class="row big story">${shown.map((e) => `<span class="tok">${e}</span>`).join('<span class="arrow">➜</span>')}</div>`,
+      type: 'choice', big: true,
+      prompt: reverse ? 'La storia è scritta all’indietro: cosa manca?' : 'Cosa manca nella storia?',
+      speak: reverse ? 'Attenzione: la storia va letta da destra a sinistra. Cosa manca?' : 'Guarda la storia da sinistra a destra. Cosa manca al posto del punto interrogativo?',
+      body: `<div class="row big story">${display.map((e) => `<span class="tok">${e}</span>`).join('<span class="arrow">➜</span>')}</div>`,
       options: o.options, answer: o.answer,
-      hints: ['Racconta la storia: cosa succede prima e cosa dopo?',
+      hints: [reverse ? 'Racconta la storia al contrario, partendo dalla fine.' : 'Racconta la storia: cosa succede prima e cosa dopo?',
         miss === 0 ? 'Cosa c’era prima di tutto?' : miss === 3 ? 'Come finisce la storia?' : 'Cosa succede in mezzo?'],
       explain: `La storia è: ${st.map((x) => x[1]).join(', poi ')}. Mancava ${st[miss][1]} ${st[miss][0]}.`,
     };
@@ -254,7 +381,7 @@ const G2 = (() => {
   }
 
   function bilance(level) {
-    const f = GC.fruitChain([0, 1, 1, 2][level - 1]);
+    const f = GC.fruitChain([0, 1, 1, 2, 3, 4, 5][level - 1]);
     const o = GC.numOpts(f.ans, [f.ans + 1, f.ans - 1, f.ans * 2]);
     return {
       type: 'choice', prompt: `Ogni frutto vale un numero. Quanto vale ${f.ask}?`,
@@ -269,6 +396,15 @@ const G2 = (() => {
 // ================================================================= TERZA ===
 const G3 = (() => {
   function successioni(level) {
+    if (level >= 5) {
+      const h = GC.hardSeq(level, 1);
+      return {
+        type: 'number', prompt: 'Qual è il numero che viene dopo?',
+        body: `<div class="seq">${h.seq.join(', ')}, <span class="q">?</span></div>`,
+        answer: h.ans, hints: ['Calcola quanto cambia da un numero al successivo.', h.hint2],
+        explain: `${h.rule} Quindi il numero dopo è ${h.ans}.`,
+      };
+    }
     const t = R.pick(level === 1 ? ['add', 'sub'] : level === 2 ? ['dbl', 'grow', 'alt']
       : level === 3 ? ['sq', 'tri', 'inter'] : ['dif2', 'fib', 'sq', 'inter']);
     let seq, ans, rule, hint2;
@@ -333,11 +469,13 @@ const G3 = (() => {
   }
 
   function sudoku(level) {
-    return level === 4 ? GQ.makeSudoku(2, 3, 16) : GQ.makeSudoku(2, 2, [12, 10, 8][level - 1]);
+    return level === 1 ? GQ.makeSudoku(2, 2, 12) : level === 2 ? GQ.makeSudoku(2, 2, 10)
+      : level === 3 ? GQ.makeSudoku(2, 2, 8) : level === 4 ? GQ.makeSudoku(2, 3, 16)
+        : GQ.makeSudoku(2, 3, [15, 13, 12][level - 5]);
   }
 
   function bilance(level) {
-    const f = GC.fruitChain([0, 1, 2, 3][level - 1]);
+    const f = GC.fruitChain([0, 1, 2, 3, 4, 5, 6][level - 1]);
     return {
       type: 'number', prompt: `Ogni frutto vale un numero. Quanto vale ${f.ask}?`,
       body: GC.eqs(f.lines, f.ask), answer: f.ans, hints: f.hints, explain: f.explain,
@@ -345,7 +483,7 @@ const G3 = (() => {
   }
 
   function robot(level) {
-    return GQ.robot(level, { steps: [3, 4, 5, 6][level - 1], reverse: false });
+    return GQ.robot(level, { steps: [3, 4, 5, 6, 7, 8, 9][level - 1], reverse: false });
   }
 
   return {
@@ -359,6 +497,15 @@ const G3 = (() => {
 // ================================================================= QUINTA ===
 const G5 = (() => {
   function successioni(level) {
+    if (level >= 5) {
+      const h = GC.hardSeq(level, 3);
+      return {
+        type: 'number', prompt: 'Qual è il numero che viene dopo?',
+        body: `<div class="seq">${h.seq.join(', ')}, <span class="q">?</span></div>`,
+        answer: h.ans, hints: ['Calcola quanto cambia da un numero al successivo.', h.hint2],
+        explain: `${h.rule} Quindi il numero dopo è ${h.ans}.`,
+      };
+    }
     const t = R.pick(level === 1 ? ['add', 'sub'] : level === 2 ? ['grow', 'dbl', 'alt']
       : level === 3 ? ['sq', 'tri', 'fib', 'inter'] : ['dif2', 'cube', 'inter', 'sq']);
     let seq, ans, rule, hint2;
@@ -431,7 +578,8 @@ const G5 = (() => {
     return level === 1 ? GQ.makeSudoku(2, 2, 10)
       : level === 2 ? GQ.makeSudoku(2, 2, 6)
         : level === 3 ? GQ.makeSudoku(2, 3, 16)
-          : GQ.makeSudoku(3, 3, 30);
+          : level === 4 ? GQ.makeSudoku(3, 3, 30)
+            : GQ.makeSudoku(3, 3, [27, 25, 24][level - 5]);
   }
 
   // Sistemi di equazioni con la frutta: da due righe fino a tre incognite.
@@ -442,6 +590,24 @@ const G5 = (() => {
     const a = nuovo(2), b = nuovo(1), c = nuovo(1);
     const s1 = a + b, s2 = b + c, s3 = a + c;
     let lines, ask, ans, hints, explain;
+    if (level >= 5) {
+      const lines3 = [`${F[0]} + ${F[1]} = ${s1}`, `${F[1]} + ${F[2]} = ${s2}`, `${F[0]} + ${F[2]} = ${s3}`];
+      const va = `(${s1} + ${s3} − ${s2}) : 2 = ${a}`;
+      const vb = `(${s1} + ${s2} − ${s3}) : 2 = ${b}`;
+      const vc = `(${s2} + ${s3} − ${s1}) : 2 = ${c}`;
+      const conf = level === 5
+        ? { ask: `2 × ${F[0]} + ${F[1]}`, ans: 2 * a + b, calc: `2 × ${a} + ${b} = ${2 * a + b}` }
+        : level === 6
+          ? { ask: `${F[0]} + 2 × ${F[1]} + ${F[2]}`, ans: a + 2 * b + c, calc: `${a} + 2 × ${b} + ${c} = ${a + 2 * b + c}` }
+          : { ask: `3 × ${F[0]} + 2 × ${F[1]} + ${F[2]}`, ans: 3 * a + 2 * b + c, calc: `3 × ${a} + 2 × ${b} + ${c} = ${3 * a + 2 * b + c}` };
+      return {
+        type: 'number', prompt: `Ogni frutto vale un numero. Quanto vale ${conf.ask}?`,
+        body: GC.eqs(lines3, conf.ask), answer: conf.ans,
+        hints: ['Somma due righe e togli la terza: ottieni il doppio di un frutto.',
+          `Trova prima ${F[0]}, poi ${F[1]} e ${F[2]}, e solo alla fine calcola l’espressione.`],
+        explain: `${va}, ${vb}, ${vc}. Quindi ${conf.calc}.`,
+      };
+    }
     if (level === 1) {
       lines = [`${F[0]} + ${F[0]} = ${2 * a}`, `${F[0]} + ${F[1]} = ${s1}`];
       ask = F[1]; ans = b;
@@ -472,7 +638,9 @@ const G5 = (() => {
   // Quanti modi? Combinatoria concreta, sempre con risposta intera.
   function combinatoria(level) {
     const t = R.pick(level === 1 ? ['outfit', 'coppie'] : level === 2 ? ['partite', 'lettere2']
-      : level === 3 ? ['cifre2', 'scelte2'] : ['scelte2', 'cifre3', 'lettere3']);
+      : level === 3 ? ['cifre2', 'scelte2'] : level === 4 ? ['scelte2', 'cifre3', 'lettere3']
+        : level === 5 ? ['cifre4', 'scelte3'] : level === 6 ? ['scelte3', 'permuta']
+          : ['cifre4', 'scelte3', 'permuta', 'lettere4']);
     let prompt, body, ans, explain, hints;
     if (t === 'outfit') {
       const A = R.int(2, 4), B = R.int(2, 4);
@@ -523,6 +691,34 @@ const G5 = (() => {
       ans = K * (K - 1) * (K - 2);
       hints = ['Quante scelte per la prima cifra? E per la seconda?', 'E per la terza, dopo averne usate due?'];
       explain = `${K} × ${K - 1} × ${K - 2} = ${ans}.`;
+    } else if (t === 'cifre4') {
+      const K = R.int(5, 6);
+      prompt = `Con le cifre ${R.range(K).map((i) => i + 1).join(', ')}, quanti numeri di 4 cifre puoi scrivere SENZA ripetere nessuna cifra?`;
+      body = '<p class="rule">Ogni cifra si può usare una volta sola.</p>';
+      ans = K * (K - 1) * (K - 2) * (K - 3);
+      hints = ['Quante scelte per la prima cifra? E per la seconda?', `Per la terza ne restano ${K - 2}, per la quarta ${K - 3}: moltiplica.`];
+      explain = `${K} × ${K - 1} × ${K - 2} × ${K - 3} = ${ans}.`;
+    } else if (t === 'scelte3') {
+      const N = R.int(6, 9);
+      prompt = `In un gruppo di ${N} alunni devi scegliere 3 alunni per una gara. Quante terne diverse puoi scegliere?`;
+      body = '<p class="rule">L’ordine non conta: la stessa terna in un altro ordine è sempre la stessa.</p>';
+      ans = N * (N - 1) * (N - 2) / 6;
+      hints = ['Le terne ordinate sono N × (N−1) × (N−2).', 'Ogni terna compare 6 volte, una per ogni ordine: dividi per 6.'];
+      explain = `${N} × ${N - 1} × ${N - 2} = ${N * (N - 1) * (N - 2)} terne ordinate; ogni terna è contata 6 volte. ${N * (N - 1) * (N - 2)} : 6 = ${ans}.`;
+    } else if (t === 'permuta') {
+      const N = R.int(3, 6);
+      prompt = `In quanti modi diversi puoi mettere in fila ${N} libri?`;
+      body = '<p class="rule">Tutti i libri vanno usati, uno per posto: conta gli ordini possibili.</p>';
+      ans = R.range(N).reduce((p, i) => p * (i + 1), 1);
+      hints = [`Per il primo posto hai ${N} scelte, per il secondo ${N - 1}…`, 'Moltiplica le scelte fino all’ultimo libro, che ha un solo posto.'];
+      explain = `${N} × ${N - 1} × … × 1 = ${ans}: sono le permutazioni di ${N} libri.`;
+    } else if (t === 'lettere4') {
+      const K = R.int(2, 3);
+      prompt = `Con ${K} lettere diverse, quante sequenze di 4 lettere puoi scrivere se puoi RIPETERE le lettere?`;
+      body = '<p class="rule">Non devono essere parole vere: conta tutte le sequenze.</p>';
+      ans = K ** 4;
+      hints = ['Quante scelte hai per ciascuna delle quattro posizioni?', 'Moltiplichi le scelte dei quattro posti.'];
+      explain = `${K} × ${K} × ${K} × ${K} = ${ans}.`;
     } else {
       const K = R.int(2, 4);
       prompt = `Con ${K} lettere diverse, quante sequenze di 3 lettere puoi scrivere se puoi RIPETERE le lettere?`;
@@ -535,7 +731,7 @@ const G5 = (() => {
   }
 
   function robot(level) {
-    return GQ.robot(level, { steps: [4, 5, 6, 7][level - 1], reverse: true });
+    return GQ.robot(level, { steps: [4, 5, 6, 7, 8, 9, 10][level - 1], reverse: true });
   }
 
   return {

@@ -1,5 +1,5 @@
 /* Allena la testa — app shell offline. Cache audio separata, così gli aggiornamenti non la svuotano. */
-const VERSION = '1.2.1';
+const VERSION = '1.3.0';
 const SHELL_CACHE = `allena-testa-${VERSION}`;
 const AUDIO_CACHE = 'allena-testa-audio-v1';
 const SHELL = [
@@ -7,18 +7,18 @@ const SHELL = [
   './index.html',
   './stampa.html',
   './manifest.webmanifest',
-  './style.css?v=20261203b',
-  './js/util.js',
-  './js/data.js',
-  './js/data-classi.js',
-  './js/gen-prima.js',
-  './js/gen-quarta.js',
-  './js/gen-classi.js',
-  './js/studio-nuove.js?v=d82ee891',
-  './js/studio.js?v=20261203b',
-  './js/audio-manifest.js?v=560c3830',
-  './js/fx.js',
-  './js/app.js?v=20261203b',
+  './style.css?v=20261207a',
+  './js/util.js?v=20261207a',
+  './js/data.js?v=20261207a',
+  './js/data-classi.js?v=20261207a',
+  './js/gen-prima.js?v=20261207a',
+  './js/gen-quarta.js?v=20261207a',
+  './js/gen-classi.js?v=20261207a',
+  './js/studio-nuove.js?v=f58ffe3a',
+  './js/studio.js?v=20261207a',
+  './js/audio-manifest.js?v=70347509',
+  './js/fx.js?v=20261207a',
+  './js/app.js?v=20261207a',
   './fonts/fredoka.woff2',
   './fonts/nunito.woff2',
   './icons/icon-192.png',

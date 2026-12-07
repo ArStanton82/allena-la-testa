@@ -8,7 +8,7 @@ let fails = 0; const fail = (m) => { if (fails++ < 40) console.log('FAIL', m); }
 const N = Number(process.env.N || 2000);
 
 const check = (name, gen) => {
-  for (const lv of [1, 2, 3, 4]) for (let k = 0; k < N; k++) {
+  for (const lv of [1, 2, 3, 4, 5, 6, 7]) for (let k = 0; k < N; k++) {
     const kid = { seen: [] };
     const ex = gen(lv, kid);
     const tag = `${name} L${lv}`;
@@ -48,7 +48,7 @@ const check = (name, gen) => {
     } else fail(`${tag} tipo sconosciuto ${ex.type}`);
     // Quadrati latini (prima e seconda): il ❓ deve avere un solo candidato.
     if (ex.grid && ex.ask !== undefined) {
-      const want = { 1: 1, 2: 3, 3: 5, 4: 6 }[lv];
+      const want = { 1: 1, 2: 3, 3: 5, 4: 6, 5: 6, 6: 7, 7: 7 }[lv];
       if (ex.hidden.length !== want) fail(`${tag} nascoste ${ex.hidden.length}`);
       const r = Math.floor(ex.ask / 3), c = ex.ask % 3;
       const known = (i) => !ex.hidden.includes(i);

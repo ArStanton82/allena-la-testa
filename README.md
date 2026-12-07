@@ -37,9 +37,9 @@ elettronico: non è solo logica, ma ripasso delle materie che la classe sta face
 - **Mappa delle competenze**: per ogni gioco mostra livello e quota di risposte perfette
   o aiutate; per Studio mostra quante unità sono state verificate e la media dei voti
   migliori.
-- **Adattamento gentile**: il livello sale dopo 3 risposte perfette di fila, ma scende
-  solo dopo **2 esercizi non risolti consecutivi**. Una discesa non è annunciata come
-  una bocciatura.
+- **Adattamento gentile**: sette livelli per gioco. Il livello sale dopo 3 risposte
+  perfette di fila, ma scende solo dopo **2 esercizi non risolti consecutivi**. Una
+  discesa non è annunciata come una bocciatura.
 - **Ripresa generale**: misto, gioco singolo, ripasso, verifica e compito di capitolo
   ripartono dal punto in cui erano stati lasciati, anche dopo aver chiuso la pagina.
 - **Niente pressione quotidiana**: niente streak da mantenere, notifiche o ricompense
@@ -162,8 +162,11 @@ codice, negli ID o nella storia git.
 
 ## Come funziona
 
-- Ogni gioco ha **4 livelli** (dal più semplice all'esperto): si sale dopo 3 esercizi
-  perfetti di fila, si scende dopo 2 non risolti consecutivi.
+- Ogni gioco ha **7 livelli** (dal più semplice all'esperto): si sale dopo 3 esercizi
+  perfetti di fila, si scende dopo 2 non risolti consecutivi. Ai livelli 5-7 i giochi
+  generati cambiano regola o aumentano i passaggi; detective, vero/falso e analogie
+  propongono due o tre quesiti insieme. A fine sessione le stelline vanno da 1 a 7:
+  il punteggio pieno, con sette stelle, richiede tutte le risposte al primo colpo.
 - Gli **aiutini** arrivano uno alla volta (anche da soli dopo un errore); la soluzione
   compare solo alla fine, con il ragionamento. L'opzione sbagliata si ritira, senza
   rossi né rimproveri.
@@ -222,11 +225,11 @@ i giochi di ciascuna classe nella lista `CATS`, i generatori in `js/gen-*.js`.
 ## Collaudi
 
 ```bash
-node tests/generators.test.js            # 2000 esercizi per gioco e livello: risposte valide, sudoku a soluzione unica, percorsi del robot, banche scritte a mano
-python tests/smoke_cdp.py                # Chromium: 5 classi, tutti i giochi anche al livello 4, risposte giuste/sbagliate, layout 390 px, effetti
+node tests/generators.test.js            # 2000 esercizi per gioco e livello (1-7): risposte valide, sudoku a soluzione unica, percorsi del robot, banche scritte a mano
+python tests/smoke_cdp.py                # Chromium: 5 classi, tutti i giochi ai livelli 4 e 7, risposte giuste/sbagliate, layout 390 px, effetti
 python tests/studio_cdp.py               # Studio: calendario, filtri, unità, ripasso, verifica, ripresa, stampa, report genitori
 python tests/features_cdp.py             # Oggi, premi, profili, filtri, pratica, alias, ripresa, segnalazioni, backup, PWA offline
-python tests/live_check.py               # DOPO il push: pagina pubblicata, classi, strade, livello 4 e sudoku 9x9
+python tests/live_check.py               # DOPO il push: pagina pubblicata, classi, strade, livelli 4 e 7 e sudoku 9x9
 python tests/contact_sheet.py            # foglio di contatto delle schermate degli effetti
 python tests/contact_sheet_classi.py     # foglio di contatto delle 5 classi + controllo schermate non vuote
 ```

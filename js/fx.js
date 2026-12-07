@@ -176,7 +176,7 @@
           break;
         case 'finish': {
           pulse(opts.origin, 'fx-stars', 700);
-          last.confetti = opts.confetti !== undefined ? !!opts.confetti : (opts.stars === 3 && festive(grade));
+          last.confetti = opts.confetti !== undefined ? !!opts.confetti : (opts.stars === 7 && festive(grade));
           last.particles = burst(Object.assign({}, opts, {
             count: festive(grade) ? 40 : 22,
             origin: opts.origin || card,

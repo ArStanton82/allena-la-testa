@@ -129,25 +129,26 @@ async def main():
                     await c.ev("__app.correct(); document.querySelector('.next-btn').click(); 1")
                 ok(f'{kid}: allenamento misto da 8 completato', await c.ev("!!document.querySelector('.card.end')"))
                 await c.shot(f'05-fine-{kid}.png')
-                # livello 4: risposta giusta, poi percorso sbagliato, layout e caselle
-                for cat in cats:
-                    await c.ev(f"__app.DB().kids['{kid}'].cats['{cat}'].level = 4; __app.startSession('{kid}', Array(2).fill('{cat}')); 1")
-                    lv = await c.ev("__app.S().level"); ok(f'{kid}/{cat}: parte dal livello 4', lv == 4, lv)
-                    L = await c.ev(LAYOUT)
-                    ok(f'{kid}/{cat} L4: nessun traboccamento', L['sw'] <= L['vw'], L['sw'])
-                    ok(f'{kid}/{cat} L4: caselle ≥ 36px', L['scmin'] >= 36, L['scmin'])
-                    await c.shot(f'06-l4-{kid}-{cat}.png')
-                    await c.ev("__app.correct(); 1")
-                    ok(f'{kid}/{cat} L4: risposta giusta accettata', await c.ev("__app.S().done && document.querySelector('.feedback').classList.contains('ok')"))
-                    await c.ev("document.querySelector('.next-btn').click(); 1")
-                    await c.ev(r"""(() => { const S = __app.S(), ex = S.ex;
-                      for (let k = 0; k < 4 && !S.done; k++) {
-                        if (ex.type === 'choice') { const b = [...document.querySelectorAll('.opt')].find((b, i) => i !== ex.answer && !b.disabled); b && b.click(); }
-                        else if (ex.type === 'number') { document.querySelector('#num').value = ex.answer + 1; document.querySelector('.num-form .ok').click(); }
-                        else if (ex.type === 'cell') { document.querySelector(`.rc[data-i="${(ex.answer + 1) % (ex.N*ex.N)}"]`).click(); }
-                        else if (ex.type === 'sudoku') { S.values = ex.solution.map((v, i) => ex.puzzle[i] ? v : (v % ex.N) + 1); document.querySelector('#sud-check').click(); }
-                      } return 1; })()""")
-                    ok(f'{kid}/{cat} L4: spiegazione dopo errori', await c.ev("!!document.querySelector('.feedback.explain')"))
+                # livelli 4 e 7: risposta giusta, poi percorso sbagliato, layout e caselle
+                for lv in (4, 7):
+                    for cat in cats:
+                        await c.ev(f"__app.DB().kids['{kid}'].cats['{cat}'].level = {lv}; __app.startSession('{kid}', Array(2).fill('{cat}')); 1")
+                        lv_now = await c.ev("__app.S().level"); ok(f'{kid}/{cat}: parte dal livello {lv}', lv_now == lv, lv_now)
+                        L = await c.ev(LAYOUT)
+                        ok(f'{kid}/{cat} L{lv}: nessun traboccamento', L['sw'] <= L['vw'], L['sw'])
+                        ok(f'{kid}/{cat} L{lv}: caselle ≥ 36px', L['scmin'] >= 36, L['scmin'])
+                        await c.shot(f'06-l{lv}-{kid}-{cat}.png')
+                        await c.ev("__app.correct(); 1")
+                        ok(f'{kid}/{cat} L{lv}: risposta giusta accettata', await c.ev("__app.S().done && document.querySelector('.feedback').classList.contains('ok')"))
+                        await c.ev("document.querySelector('.next-btn').click(); 1")
+                        await c.ev(r"""(() => { const S = __app.S(), ex = S.ex;
+                          for (let k = 0; k < 4 && !S.done; k++) {
+                            if (ex.type === 'choice') { const b = [...document.querySelectorAll('.opt')].find((b, i) => i !== ex.answer && !b.disabled); b && b.click(); }
+                            else if (ex.type === 'number') { document.querySelector('#num').value = ex.answer + 1; document.querySelector('.num-form .ok').click(); }
+                            else if (ex.type === 'cell') { document.querySelector(`.rc[data-i="${(ex.answer + 1) % (ex.N*ex.N)}"]`).click(); }
+                            else if (ex.type === 'sudoku') { S.values = ex.solution.map((v, i) => ex.puzzle[i] ? v : (v % ex.N) + 1); document.querySelector('#sud-check').click(); }
+                          } return 1; })()""")
+                        ok(f'{kid}/{cat} L{lv}: spiegazione dopo errori', await c.ev("!!document.querySelector('.feedback.explain')"))
 
             # persistenza e pagina genitori
             db1 = await c.ev("localStorage.getItem('logica.v1')")

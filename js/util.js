@@ -14,9 +14,15 @@ const R = {
   range: (n) => [...Array(n).keys()],
 };
 
+// Sette livelli di difficoltà: dalle prime stelline alla sfida da campione.
+const MAX_LEVEL = 7;
+
 // Sceglie un esercizio scritto a mano del livello giusto, evitando quelli già visti.
+// Le banche scritte a mano arrivano al 4: i livelli 5-7 le riusano in modalità sfida.
 function pickItem(list, level, seen) {
-  for (const lv of [level, level - 1, level + 1, 1, 2, 3]) {
+  const base = Math.min(level, 4);
+  const tentativi = base <= 3 ? [base, base - 1, base + 1, 1, 2, 3] : [4, 3, 2, 1];
+  for (const lv of tentativi) {
     const pool = list.filter((x) => x.level === lv);
     if (!pool.length) continue;
     let fresh = pool.filter((x) => !seen.includes(x.id));

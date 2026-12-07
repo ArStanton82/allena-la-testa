@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verifica la pagina pubblicata su GitHub Pages: 5 classi, livello 4 e sudoku 9x9.
+"""Verifica la pagina pubblicata su GitHub Pages: 5 classi, livelli 4 e 7 e sudoku 9x9.
 Da lanciare DOPO il push (prima la pagina serve ancora la versione vecchia).
 Uso: /usr/local/lib/hermes-agent/venv/bin/python tests/live_check.py
      LOGICA_URL=file:///percorso/index.html ... (collaudo locale prima del push)"""
@@ -64,8 +64,8 @@ async def main():
             ok('nessun nome di minore nella pagina', await ev("!/Benedetta|Greta/.test(document.body.innerText)"))
             ok('home: link al repository GitHub', await ev("document.querySelector('.foot a.repo')?.href") == 'https://github.com/ArStanton82/allena-la-testa')
             ok('PWA: manifest collegato', (await ev("document.querySelector('link[rel=manifest]')?.href") or '').endswith('/manifest.webmanifest'))
-            ok('quattro pallini di livello nel codice', await ev(
-                "__app.startSession('quarta', Array(2).fill('sudoku')); document.querySelector('.lvl').textContent") == 'livello ★☆☆☆')
+            ok('sette tacche di livello nel codice', await ev(
+                "__app.startSession('quarta', Array(2).fill('sudoku')); document.querySelector('.lvl').textContent") == 'livello ★☆☆☆☆☆☆')
             # Seconda: lettura ad alta voce attiva; Terza: no.
             await ev("__app.kidHome('seconda'); 1")
             ok('seconda: interruttore lettura ad alta voce', await ev("!!document.querySelector('#autoread')"))
@@ -84,6 +84,13 @@ async def main():
             ok('quarta: sudoku 9x9', await ev("__app.S().ex.N === 9 && __app.S().ex.puzzle.filter(Boolean).length <= 30"))
             spells = await ev("document.querySelectorAll('.sc').length")
             ok('81 caselle in pagina', spells == 81, spells)
+            # Quarta: livello 7, con meno numeri dati ma sempre soluzione unica.
+            await ev("__app.DB().kids['quarta'].cats['sudoku'].level = 7;"
+                     "__app.startSession('quarta', Array(2).fill('sudoku')); 1")
+            ok('quarta: livello 7 attivo', await ev("__app.S().level") == 7)
+            ok('quarta: sudoku 9x9 più difficile', await ev(
+                "__app.S().ex.N === 9 && __app.S().ex.puzzle.filter(Boolean).length <= 28"))
+            ok('quarta L7: 81 caselle in pagina', await ev("document.querySelectorAll('.sc').length") == 81)
             ok('nessun traboccamento', await ev("document.documentElement.scrollWidth <= window.innerWidth"))
             ok('motore effetti caricato', await ev("typeof window.FX === 'object' && !!__app.fxState()"))
             await ev("__app.startSession('prima', ['sequenze']); __app.correct(); 1")

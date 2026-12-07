@@ -105,7 +105,7 @@
     for (const f of ['level', 'streak', 'n', 'perfect', 'helped', 'failed', 'failStreak']) {
       c[f] = Number.isFinite(c[f]) ? c[f] : 0;
     }
-    if (c.level < 1 || c.level > 4) c.level = 1;
+    if (c.level < 1 || c.level > MAX_LEVEL) c.level = 1;
     c.failStreak = c.failStreak || 0;
     return c;
   };
@@ -188,7 +188,7 @@
     if (cont) cont.onclick = () => kidHome(last);
   }
 
-  function levelDots(l) { return [1, 2, 3, 4].map((i) => (i <= l ? '★' : '☆')).join(''); }
+  function levelDots(l) { return R.range(MAX_LEVEL).map((i) => (i < l ? '★' : '☆')).join(''); }
 
   // La proposta del giorno è una sola. Niente catene da mantenere: se salti, si ricomincia.
   function todayPlan(id) {
@@ -902,7 +902,7 @@
       cs.n++; cs[result]++;
       if (result === 'perfect') {
         cs.streak++; cs.failStreak = 0;
-        if (cs.streak >= 3 && cs.level < 4) { cs.level++; cs.streak = 0; change = 'up'; }
+        if (cs.streak >= 3 && cs.level < MAX_LEVEL) { cs.level++; cs.streak = 0; change = 'up'; }
       } else {
         cs.streak = 0;
         if (result === 'failed') {
@@ -937,7 +937,8 @@
     const p = S.results.filter((r) => r.result === 'perfect').length;
     const h = S.results.filter((r) => r.result === 'helped').length;
     const tot = S.results.length;
-    const stars = p + h * 0.5 >= tot * 0.8 ? 3 : p + h * 0.5 >= tot * 0.5 ? 2 : 1;
+    const quota = (p + h * 0.5) / Math.max(1, tot);
+    const stars = p === tot ? MAX_LEVEL : Math.max(1, Math.min(MAX_LEVEL - 1, Math.ceil(quota * (MAX_LEVEL - 1))));
     const icon = { perfect: '🌟', helped: '👍', failed: '🔁' };
     clearResume(kid.id);
     if (!S.logged) {
@@ -948,8 +949,8 @@
     const prossimo = prossimoPremio(kid.id);
     app.innerHTML = `
       <div class="card end">
-        <div class="stars">${'⭐'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>
-        <h2>${stars === 3 ? 'Fantastico' : stars === 2 ? 'Bel lavoro' : 'Brava che ci hai provato'}!</h2>
+        <div class="stars">${'⭐'.repeat(stars)}${'☆'.repeat(MAX_LEVEL - stars)}</div>
+        <h2>${stars === MAX_LEVEL ? 'Fantastico' : stars >= 5 ? 'Bel lavoro' : 'Brava che ci hai provato'}!</h2>
         <p class="summary">🌟 ${p} al primo colpo · 👍 ${h} con un aiutino · 🔁 ${tot - p - h} da ripassare</p>
         <p class="next-goal">Settimana: <b>${Math.min(fatte, WEEK_GOAL)}/${WEEK_GOAL}</b> appuntamenti${prossimo ? ` · prossimo premio: <b>${esc(prossimo)}</b>` : ' · settimana completa!'}</p>
         ${nuovi.length ? `<p class="unlock">🏅 Nuovo premio: <b>${esc(nuovi.join(', '))}</b></p>` : ''}
@@ -961,7 +962,7 @@
     app.querySelector('#again').onclick = () => startSession(kid.id, list || pickMix(kid.id));
     app.querySelector('#menu').onclick = menuDi(S);
     app.querySelector('#done').onclick = () => home();
-    if (ttsOn(kid) && kidState(kid.id).autoRead) speak(stars === 3 ? 'Fantastico!' : 'Bel lavoro!');
+    if (ttsOn(kid) && kidState(kid.id).autoRead) speak(stars === MAX_LEVEL ? 'Fantastico!' : 'Bel lavoro!');
   }
 
   // Fine di una sessione di studio: voto su 10 solo per la verifica, poi cosa ripassare.
@@ -1036,6 +1037,7 @@
     { id: 'esploratore', icon: '🧭', nome: 'Esploratore', regola: 'prova 4 giochi diversi', test: (ks, id) => CATS[kidById(id).grade].filter((c) => catState(id, c.id).n > 0).length >= 4 },
     { id: 'salita', icon: '🚀', nome: 'In salita', regola: 'raggiungi il livello 2 in un gioco', test: (ks, id) => CATS[kidById(id).grade].some((c) => catState(id, c.id).level >= 2) },
     { id: 'campione', icon: '🏆', nome: 'Campione', regola: 'raggiungi il livello 4 in un gioco', test: (ks, id) => CATS[kidById(id).grade].some((c) => catState(id, c.id).level >= 4) },
+    { id: 'leggenda', icon: '🌟', nome: 'Leggenda', regola: 'raggiungi il livello 7 in un gioco', test: (ks, id) => CATS[kidById(id).grade].some((c) => catState(id, c.id).level >= 7) },
     { id: 'verifica', icon: '✅', nome: 'Prima verifica', regola: 'completa una verifica di Studio', test: (ks) => Object.values(ks.studio).some((r) => r.n > 0) },
     { id: 'otto', icon: '🎖️', nome: 'Occhio allenato', regola: 'prendi almeno 8/10 in una verifica', test: (ks) => Object.values(ks.studio).some((r) => r.best >= 8) },
     { id: 'ripasso', icon: '🔁', nome: 'Ripasso fatto', regola: 'completa un ripasso', test: (ks) => ks.sessions.some((s) => s.kind === 'ripasso' || s.kind === 'verifica') },
@@ -1245,7 +1247,7 @@
 
   // Aggancio per i collaudi automatici
   window.__app = {
-    KIDS, CATS, DB: () => DB, S: () => S, home, kidHome, gamesHome, parents, startSession, pickMix,
+    KIDS, CATS, MAX_LEVEL, DB: () => DB, S: () => S, home, kidHome, gamesHome, parents, startSession, pickMix,
     studioHome, albumScreen, praticaScreen, resumeSaved, todayPlan, sessioniSettimana, sbloccaPremi, PREMI,
     units: () => ST.units(S ? kidById(S.kid).grade : 'prima'), ST,
     importData: (text) => { const r = importaTesto(text); if (r.ok) home(); return r; },

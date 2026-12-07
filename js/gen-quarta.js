@@ -2,6 +2,17 @@
 const GQ = (() => {
   // 1. Successioni numeriche
   function successioni(level) {
+    if (level >= 5) {
+      const h = GC.hardSeq(level, 2);
+      return {
+        type: 'number',
+        prompt: 'Qual è il numero che viene dopo?',
+        body: `<div class="seq">${h.seq.join(', ')}, <span class="q">?</span></div>`,
+        answer: h.ans,
+        hints: ['Calcola quanto cambia da un numero al successivo.', h.hint2],
+        explain: `${h.rule} Quindi il numero dopo è ${h.ans}.`,
+      };
+    }
     const t = R.pick(level === 1 ? ['add', 'sub'] : level === 2 ? ['dbl', 'grow', 'alt']
       : level === 3 ? ['sq', 'fib', 'tri', 'inter'] : ['dif2', 'sq', 'inter', 'fib']);
     let seq, ans, rule, hint2;
@@ -66,21 +77,44 @@ const GQ = (() => {
 
   // 2. Sudoku 4×4 e 6×6 con soluzione unica
   function solveCount(g, N, BR, BC, limit) {
-    const i = g.indexOf(0);
-    if (i < 0) return 1;
-    const r = Math.floor(i / N), c = i % N;
-    let count = 0;
-    for (let v = 1; v <= N && count < limit; v++) {
-      let ok = true;
-      for (let k = 0; k < N && ok; k++) if (g[r * N + k] === v || g[k * N + c] === v) ok = false;
-      const r0 = r - (r % BR), c0 = c - (c % BC);
-      for (let rr = r0; rr < r0 + BR && ok; rr++) for (let cc = c0; cc < c0 + BC && ok; cc++) if (g[rr * N + cc] === v) ok = false;
-      if (!ok) continue;
-      g[i] = v;
-      count += solveCount(g, N, BR, BC, limit - count);
-      g[i] = 0;
+    const full = (1 << N) - 1;
+    const row = new Array(N).fill(0), col = new Array(N).fill(0), box = new Array(N).fill(0);
+    const bits = new Array(1 << N).fill(0);
+    for (let m = 1; m < bits.length; m++) bits[m] = bits[m >> 1] + (m & 1);
+    const boxId = (r, c) => Math.floor(r / BR) * BR + Math.floor(c / BC);
+    let empty = 0;
+    for (let i = 0; i < g.length; i++) {
+      const v = g[i];
+      if (!v) { empty++; continue; }
+      const bit = 1 << (v - 1), r = Math.floor(i / N), c = i % N, b = boxId(r, c);
+      row[r] |= bit; col[c] |= bit; box[b] |= bit;
     }
-    return count;
+    const rec = (left, cap) => {
+      if (!left) return 1;
+      let best = -1, bestMask = 0, bestCount = 10, br = 0, bc = 0, bb = 0;
+      for (let i = 0; i < g.length; i++) {
+        if (g[i]) continue;
+        const r = Math.floor(i / N), c = i % N, b = boxId(r, c);
+        const mask = full & ~(row[r] | col[c] | box[b]);
+        const n = bits[mask];
+        if (!n) return 0;
+        if (n < bestCount) {
+          bestCount = n; best = i; bestMask = mask; br = r; bc = c; bb = b;
+          if (n === 1) break;
+        }
+      }
+      let total = 0, mask = bestMask;
+      while (mask && total < cap) {
+        const bit = mask & -mask;
+        mask -= bit;
+        g[best] = bits[bit - 1] + 1; // bit = 1<<(v−1): bits[bit−1] = v−1
+        row[br] |= bit; col[bc] |= bit; box[bb] |= bit;
+        total += rec(left - 1, cap - total);
+        row[br] ^= bit; col[bc] ^= bit; box[bb] ^= bit; g[best] = 0;
+      }
+      return total;
+    };
+    return rec(empty, limit);
   }
   // Fabbrica condivisa: le altre classi scelgono riquadri e numero di dati.
   function makeSudoku(BR, BC, minGivens) {
@@ -111,7 +145,9 @@ const GQ = (() => {
   }
 
   function sudoku(level) {
-    const [BR, BC, minGivens] = level === 1 ? [2, 2, 10] : level === 2 ? [2, 2, 6] : level === 3 ? [2, 3, 16] : [3, 3, 30];
+    const [BR, BC, minGivens] = level === 1 ? [2, 2, 10] : level === 2 ? [2, 2, 6]
+      : level === 3 ? [2, 3, 16] : level === 4 ? [3, 3, 30]
+        : [3, 3, [27, 25, 24][level - 5]];
     return makeSudoku(BR, BC, minGivens);
   }
 
@@ -151,6 +187,27 @@ const GQ = (() => {
 
   // 6. Quanto vale? (bilance con la frutta)
   function bilance(level) {
+    if (level >= 5) {
+      const n = level === 5 ? 5 : level === 6 ? 6 : 7;
+      const F = R.sample(['🍎', '🍌', '🍇', '🍐', '🍓', '🍒', '🍊', '🥝', '🍍'], n);
+      const used = [];
+      const nuovo = (min) => { let v; do { v = R.int(min, 9); } while (used.includes(v)); used.push(v); return v; };
+      const v = [nuovo(2)];
+      for (let i = 1; i < n; i++) v.push(nuovo(1));
+      const lines = [`${F[0]} + ${F[0]} = ${2 * v[0]}`];
+      for (let i = 1; i < n; i++) lines.push(`${F[i - 1]} + ${F[i]} = ${v[i - 1] + v[i]}`);
+      const ask = F[n - 1];
+      const explain = [`${F[0]} = ${2 * v[0]} : 2 = ${v[0]}.`];
+      for (let i = 1; i < n; i++) explain.push(`${F[i]} = ${v[i - 1] + v[i]} − ${v[i - 1]} = ${v[i]}.`);
+      return {
+        type: 'number',
+        prompt: `Ogni frutto vale un numero. Quanto vale ${ask}?`,
+        body: `<div class="eqs">${lines.map((l) => `<div class="eq">${l}</div>`).join('')}<div class="eq ask">${ask} = <span class="q">?</span></div></div>`,
+        answer: v[n - 1],
+        hints: ['Comincia dalla riga dove c’è un solo tipo di frutto.', `La catena è lunga: vai da ${F[0]} fino a ${ask}, un frutto alla volta.`],
+        explain: explain.join(' '),
+      };
+    }
     const [A, B, C] = R.sample(['🍎', '🍌', '🍇', '🍐', '🍓', '🍒', '🍊'], 3);
     const used = [];
     const nuovo = (min) => { let v; do { v = R.int(min, 9); } while (used.includes(v)); used.push(v); return v; };
@@ -196,7 +253,8 @@ const GQ = (() => {
   function robot(level, opt) {
     const o = opt || {};
     const N = 5;
-    const steps = o.steps || (level === 1 ? 3 : level === 2 ? R.int(5, 6) : level === 3 ? R.int(4, 5) : 7);
+    const steps = o.steps || (level === 1 ? 3 : level === 2 ? R.int(5, 6)
+      : level === 3 ? R.int(4, 5) : level === 4 ? 7 : level === 5 ? 8 : level === 6 ? 9 : 10);
     let r = R.int(0, N - 1), c = R.int(0, N - 1);
     const path = [[r, c]], moves = [];
     for (let i = 0; i < steps; i++) {
