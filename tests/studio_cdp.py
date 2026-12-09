@@ -144,7 +144,9 @@ async def main():
             await c.shot('20-studio-settimana.png')
 
             # Dal giorno si parte subito: «Ripassa» con aiutini, «Verifica» senza.
-            oggi_unit = await c.ev("document.querySelector('.day .unit-card[data-unit]')?.dataset.unit || 'nessuna'")
+            # Le schede «pratica» hanno altri pulsanti (scheda offline, niente verifica):
+            # per i controlli su Ripassa/Verifica si prende una lezione quiz.
+            oggi_unit = await c.ev("document.querySelector('.day .unit-card[data-kind=\"quiz\"]')?.dataset.unit || 'nessuna'")
             if oggi_unit != 'nessuna':
                 await c.ev(f"document.querySelector('.day .unit-card[data-unit=\"{oggi_unit}\"] [data-rip]').click(); 1")
                 ok('dal giorno: «Ripassa» parte su quella lezione', await c.ev("__app.S() && __app.S().list[0].unit.id") == oggi_unit, oggi_unit)
@@ -169,7 +171,8 @@ async def main():
             await c.shot('20b-studio-unita.png')
 
             # Unità: pagina del libro, tre modi, link stampa.
-            await c.ev("[...document.querySelectorAll('.unit-card[data-unit]')].find(e => /libro p\\./.test(e.textContent)).click(); 1")
+            # Anche qui: una scheda pratica non ha il foglio stampabile né il compito di capitolo.
+            await c.ev("[...document.querySelectorAll('.unit-card[data-kind=\"quiz\"]')].find(e => /libro p\\./.test(e.textContent)).click(); 1")
             ok('unità: pagina del libro indicata', await c.ev("/Libro: p\\./.test(document.querySelector('.card').textContent)"))
             ok('unità: link al foglio stampabile', await c.ev("/stampa\\.html\\?g=quarta&u=/.test(document.querySelector('a.link').getAttribute('href'))"))
             ok('unità: pulsante compito di capitolo', await c.ev("!!document.querySelector('#cap')"))
