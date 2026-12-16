@@ -1,5 +1,5 @@
 /* Allena la testa — app shell offline. Cache audio separata, così gli aggiornamenti non la svuotano. */
-const VERSION = '1.3.0';
+const VERSION = '1.4.0';
 const SHELL_CACHE = `allena-testa-${VERSION}`;
 const AUDIO_CACHE = 'allena-testa-audio-v1';
 const SHELL = [
@@ -14,9 +14,9 @@ const SHELL = [
   './js/gen-prima.js?v=20261207a',
   './js/gen-quarta.js?v=20261207a',
   './js/gen-classi.js?v=20261207a',
-  './js/studio-nuove.js?v=f58ffe3a',
+  './js/studio-nuove.js?v=b99512ff',
   './js/studio.js?v=20261207a',
-  './js/audio-manifest.js?v=70347509',
+  './js/audio-manifest.js?v=238e9896',
   './js/fx.js?v=20261207a',
   './js/app.js?v=20261207a',
   './fonts/fredoka.woff2',

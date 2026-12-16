@@ -32,7 +32,7 @@
 <div class="bar"><a href="index.html">← Palestra</a><button onclick="window.print()">🖨️ Stampa</button></div>
 <main id="foglio"><p>Preparo il foglio…</p></main>
 <script src="js/util.js?v=20261207a"></script>
-<script src="js/studio-nuove.js?v=ae6afa30"></script>
+<script src="js/studio-nuove.js?v=b99512ff"></script>
 <script src="js/studio.js?v=20261207a"></script>
 <script>
 (() => {
@@ -49,10 +49,11 @@
     : ST.capitoloList(g, m).map((x) => x.item);
   const titolo = unit ? `${unit.materia} — ${unit.titolo}` : `Compito di fine capitolo — ${mat.nome}`;
   const nota = unit ? unit.nota : 'Esercizi su più argomenti della materia.';
+  const stacca = (h) => String(h).replace(/<img[^>]*alt="([^"]*)"[^>]*>/g, (m, a) => '[immagine: ' + a + '] ').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
   const righe = lista.map((it, k) => {
     const corpo = it.type === 'number'
       ? '<span class="num"></span>'
-      : `<ul class="opts">${it.options.map((o) => `<li><span class="box"></span>${esc(o)}</li>`).join('')}</ul>`;
+      : `<ul class="opts">${it.options.map((o) => `<li><span class="box"></span>${String(o).includes('<img') ? o : esc(o)}</li>`).join('')}</ul>`;
     return `<li>${esc(it.prompt)}${corpo}</li>`;
   }).join('');
   out.innerHTML = `
@@ -62,7 +63,7 @@
     <ol>${righe}</ol>
     <h2>Griglia di correzione (per il genitore)</h2>
     <table><thead><tr><th>n.</th><th>Risposta giusta</th><th>Come si ragiona</th></tr></thead><tbody>
-      ${lista.map((it, k) => `<tr><td>${k + 1}</td><td>${esc(it.type === 'number' ? it.answer : it.options[it.answer])}</td><td>${esc(it.explain)}</td></tr>`).join('')}
+      ${lista.map((it, k) => `<tr><td>${k + 1}</td><td>${esc(it.type === 'number' ? it.answer : stacca(it.options[it.answer]))}</td><td>${esc(it.explain)}</td></tr>`).join('')}
     </tbody></table>`;
   document.title = 'Verifica: ' + titolo;
   if (g === 'prima') document.body.dataset.grade = 'prima';  // stampatello, come a schermo
