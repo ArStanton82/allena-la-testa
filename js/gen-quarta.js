@@ -42,7 +42,7 @@ const GQ = (() => {
     } else if (t === 'alt') {
       const a = R.int(3, 9), b = R.int(1, a - 1), s = R.int(5, 20);
       seq = [s]; for (let i = 1; i < 6; i++) seq.push(seq[i - 1] + (i % 2 ? a : -b)); ans = seq[5] - b;
-      rule = `Si alterna: +${a}, poi −${b}, poi di nuovo +${a}, poi −${b}…`;
+      rule = `Si alterna: +${a}, poi −${b}, poi di nuovo +${a}… Adesso tocca a −${b}.`;
       hint2 = 'Le differenze non sono tutte uguali: guardale una sì e una no.';
     } else if (t === 'sq') {
       const n0 = level >= 4 ? R.int(5, 8) : R.int(1, 4);

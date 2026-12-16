@@ -126,8 +126,13 @@ di ripasso salvati con un ID precedente vengono migrati e sommati, non persi.
 
 - **Ripassa**: fino a 6 esercizi con aiutini, nessun voto.
 - **Verifica**: 8 esercizi di una unità, un solo tentativo, nessun aiutino; alla fine
-  **voto su 10**, commento e lista «da ripassare» con la spiegazione degli errori.
-- **Compito di fine capitolo**: 10 esercizi su due o più unità della stessa materia.
+  **voto su 10**, commento e lista «da ripassare» con la spiegazione degli errori. Il voto
+  è `Math.round(giusti / tot × 9) + 1`: con 8 domande, 4 giuste danno 6, 3 giuste danno 4,
+  zero giuste danno 1.
+- **Compito di fine capitolo**: 10 esercizi su due o più unità della stessa materia,
+  pescati a giro fra le unità (così nessuna unità occupa da sola il compito). Il voto
+  resta sul compito di quella materia, non viene scritto su una singola unità; gli errori
+  tornano in coda sul ripasso della loro unità.
 - **Scheda pratica**: teatro, motoria, costruzioni, musica e altre attività che si fanno
   lontano dallo schermo. Gli esercizi diventano una checklist; si segna «Ho completato
   la scheda», senza voto. Conta aver provato davvero.

@@ -14,6 +14,9 @@ const check = (name, gen) => {
     const tag = `${name} L${lv}`;
     if (!ex.prompt || !Array.isArray(ex.hints) || !ex.hints.length || !ex.explain) fail(`${tag} campi mancanti`);
     if (/undefined|NaN/.test(JSON.stringify(ex))) fail(`${tag} undefined/NaN: ${JSON.stringify(ex).slice(0, 200)}`);
+    if (name.startsWith('seconda.salti') && ex.body && /(^|[^0-9])-\d/.test(String(ex.body).replace(/<[^>]+>/g, ''))) {
+      fail(`${tag} numero negativo nella sequenza: ${String(ex.body).replace(/<[^>]+>/g, '')}`);
+    }
     if (ex.type === 'choice') {
       const h = ex.options.map((o) => o.html);
       if (h.some((x) => typeof x !== 'string')) fail(`${tag} opzione non testuale (object Object): ${JSON.stringify(h).slice(0, 120)}`);
@@ -141,7 +144,7 @@ for (const [name, L] of ALL) {
         if (!it) { fail(`studio ${u.id}: prompt sconosciuto`); continue; }
         if (ex.type === 'choice') {
           const h = ex.options.map((o) => o.html);
-      if (h.some((x) => typeof x !== 'string')) fail(`${tag} opzione non testuale (object Object): ${JSON.stringify(h).slice(0, 120)}`);
+          if (h.some((x) => typeof x !== 'string')) fail(`studio ${u.id}: opzione non testuale (object Object): ${JSON.stringify(h).slice(0, 120)}`);
           if (new Set(h).size !== h.length) fail(`studio ${u.id}: opzioni duplicate dopo il mescolamento`);
           if (h[ex.answer] !== it.options[it.answer]) fail(`studio ${u.id}: dopo il mescolamento la risposta non è più quella giusta`);
         } else if (ex.answer !== it.answer) fail(`studio ${u.id}: risposta numerica alterata`);
@@ -149,6 +152,11 @@ for (const [name, L] of ALL) {
     }
   }
   if (new Set(idStudio).size !== idStudio.length) fail('studio: id unità duplicati');
+  // Ogni unità si deve poter aprire con il proprio id (niente alias che la oscurano).
+  for (const grade of ['prima', 'quarta']) for (const u of ctx.ST.units(grade)) {
+    const aperta = ctx.ST.unitById(grade, u.id);
+    if (!aperta || aperta.id !== u.id) fail(`studio ${u.id}: il proprio id apre invece «${aperta && aperta.id}»`);
+  }
   // Id esercizio univoci in tutto il catalogo (servono a ripasso e ripresa).
   const idEs = [];
   for (const grade of ['prima', 'quarta']) for (const u of ctx.ST.units(grade)) for (const it of u.items) idEs.push(it.id);
@@ -163,6 +171,7 @@ for (const [name, L] of ALL) {
       if (cap.length !== ctx.ST.CAPITOLO_LEN) fail(`studio ${grade}/${m.id}: capitolo da ${cap.length}`);
       if (new Set(cap.map((x) => x.item.id)).size !== cap.length) fail(`studio ${grade}/${m.id}: esercizi ripetuti nel capitolo`);
       if (!cap.every((x) => x.unit.mid === m.id)) fail(`studio ${grade}/${m.id}: capitolo con unità di altre materie`);
+      if (new Set(cap.map((x) => x.unit.id)).size < 2) fail(`studio ${grade}/${m.id}: capitolo fatto di una sola unità`);
     }
   }
   // Pagine del libro: formato «12» o «12-34».

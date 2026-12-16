@@ -306,7 +306,7 @@
   };
   const votoOf = (kidId, sid) => { const v = studioState(kidId)[sid]; return v ? v.best : null; };
   const statoUnita = (rec) => {
-    if (!rec || !rec.n) return 'da-provare';
+    if (!rec || (!rec.n && !rec.fatte)) return 'da-provare';
     const nd = Object.keys(rec.later || {}).filter((iid) => rec.later[iid].d <= ST.oggi()).length;
     if (nd) return 'ripassare';
     return 'fatte';
@@ -442,7 +442,7 @@
       const u = ST.unitById(kidById(id).grade, unitId);
       const it = u && ST.itemById(u, itemId);
       if (!it) return null;
-      return { id: itemId, name: u.titolo, icon: u.icon, unit: u, item: it, gen: () => ({ type: it.type, ...it }) };
+      return { id: itemId, name: u.titolo, icon: u.icon, unit: u, item: it, gen: () => ST.mix(it) };
     }).filter(Boolean);
     list.__due = true;
     return list;
@@ -494,14 +494,23 @@
   function praticaScreen(id, u) {
     const kid = kidById(id);
     S = null; setTheme(kid.theme); setGrade(kid.grade); syncFx(id); stopVoce();
-    const passi = u.items.filter((it, i, arr) => arr.findIndex((x) => x.prompt === it.prompt) === i).slice(0, 6);
+    // Passi concreti da fare lontano dallo schermo: l'aiutino di ogni esercizio è l'azione da provare.
+    const passi = [];
+    for (const it of u.items) {
+      if (passi.some((p) => p.testo === it.prompt)) continue;
+      const hint = (it.hints || []).map((h) => String(h || '').trim()).find(Boolean);
+      const testo = hint || it.prompt;
+      if (passi.some((p) => p.testo === testo)) continue;
+      passi.push({ testo });
+      if (passi.length === 6) break;
+    }
     app.innerHTML = `
       <div class="bar"><button class="back" aria-label="Indietro">←</button><h2>${u.icon} ${esc(u.titolo)}</h2></div>
       <div class="card pratica-card">
         <div class="cat-line">${esc(u.materia)} <span class="lvl">scheda pratica · senza voto</span></div>
         <p class="note">${esc(u.nota)}</p>
-        <p><b>Cosa fare:</b> leggi un passaggio alla volta e provalo lontano dallo schermo. Poi spunta.</p>
-        <div class="checklist">${passi.map((it, i) => `<label class="check"><input type="checkbox" data-step="${i}"><span>${esc(it.prompt)}</span></label>`).join('')}</div>
+        <p><b>Cosa fare:</b> leggi un passaggio alla volta e provalo lontano dallo schermo. Poi spunta quello che hai fatto davvero.</p>
+        <div class="checklist">${passi.map((it, i) => `<label class="check"><input type="checkbox" data-step="${i}"><span>${esc(it.testo)}</span></label>`).join('')}</div>
         <p class="note" id="pratica-stato">0 di ${passi.length} passaggi fatti</p>
         <div class="actions center"><button class="next-btn" id="pratica-fatta" disabled>✅ Ho completato la scheda</button></div>
       </div>`;
@@ -536,7 +545,7 @@
     const list = open.ids.map((iid) => {
       for (const un of pool) {
         const it = ST.itemById(un, iid);
-        if (it) return { id: iid, name: un.titolo, icon: un.icon, unit: un, item: it, gen: () => ({ type: it.type, ...it }) };
+        if (it) return { id: iid, name: un.titolo, icon: un.icon, unit: un, item: it, gen: () => ST.mix(it) };
       }
       return null;
     }).filter(Boolean);
@@ -555,7 +564,7 @@
       kid: kidId, list, i: 0, results: [], mode: (opts && opts.mode) || 'logica',
       hints: !(opts && opts.noHints), cap: (opts && opts.cap) || null, due: !!list.__due,
     };
-    if (S.mode === 'studio' && !S.hints) S.openKey = saveOpen();
+    if (S.mode === 'studio' && !S.hints && !S.cap) S.openKey = saveOpen();
     saveResume();
     nextExercise();
   }
@@ -565,11 +574,13 @@
   function saveResume() {
     if (!S) return;
     const ks = kidState(S.kid);
-    const studioVerifica = S.mode === 'studio' && !S.hints;
+    const studioVerifica = S.mode === 'studio' && !S.hints && !S.cap;
     const first = S.list[0];
+    const capMat = S.cap ? ST.MATERIE.find((m) => m.id === S.cap) : null;
     const label = S.mode === 'logica'
       ? (S.list.every((x) => x === S.list[0]) ? (CATS[kidById(S.kid).grade].find((c) => c.id === S.list[0]) || {}).name : 'Allenamento misto')
-      : (first && first.unit ? first.unit.titolo : 'Ripasso');
+      : S.cap ? `Compito di ${capMat ? capMat.nome : 'materia'}`
+        : (first && first.unit ? first.unit.titolo : 'Ripasso');
     ks.resume = {
       mode: S.mode, hints: S.hints, cap: S.cap, due: S.due, openKey: studioVerifica ? S.openKey : null,
       i: Math.min(S.list.length, S.i + (S.done ? 1 : 0)), total: S.list.length,
@@ -603,7 +614,7 @@
       const u = ST.unitById(grade, x.unit);
       const it = u && ST.itemById(u, x.item);
       if (!u || !it) return null;
-      return { id: x.item, name: u.titolo, icon: u.icon, unit: u, item: it, gen: () => ({ type: it.type, ...it }) };
+      return { id: x.item, name: u.titolo, icon: u.icon, unit: u, item: it, gen: () => ST.mix(it) };
     }).filter(Boolean);
     if (!list.length || saved.i >= (saved.total || list.length)) { clearResume(id); return kidHome(id); }
     const results = (saved.res || []).map((r) => {
@@ -814,7 +825,7 @@
     const ex = S.ex;
     if (ex.type === 'sudoku' && v.includes(0)) { feedback('Riempi prima tutte le caselle vuote.', 'info'); return; }
     if (isCorrect(ex, v)) {
-      if (S.due && ex.id && S.cat.unit) ST.mark(studioState(S.kid), S.cat.unit.id, ex.id, true);
+      if (S.due && ex.id && S.cat.unit && S.errors === 0) ST.mark(studioState(S.kid), S.cat.unit.id, ex.id, true);
       if (btn) btn.classList.add('right');
       if (ex.type === 'sudoku') app.querySelectorAll('.sc.free').forEach((c) => c.classList.add('right'));
       const perfect = S.errors === 0 && !S.usedHint;
@@ -862,6 +873,13 @@
     S.done = true;
     S.results.push({ cat: S.cat, result: ok ? 'perfect' : 'failed', ex: S.ex });
     if (S.openKey) { ST.mark(studioState(S.kid), S.openKey, S.ex.id, ok); updateOpen(); }
+    else if (S.cap) {
+      // Nel compito di capitolo ogni esercizio appartiene alla sua unità: l'errore torna lì.
+      const entry = S.list[S.i];
+      const un = entry && entry.unit;
+      if (un && S.ex.id) ST.mark(studioState(S.kid), un.id, S.ex.id, ok);
+      save();
+    }
     saveResume();
     app.querySelectorAll('.opt, .rc, .pk, .sc, .num-form button, #sud-check').forEach((b) => (b.disabled = true));
     const nb = app.querySelector('.next-btn');
@@ -965,28 +983,38 @@
     if (ttsOn(kid) && kidState(kid.id).autoRead) speak(stars === MAX_LEVEL ? 'Fantastico!' : 'Bel lavoro!');
   }
 
-  // Fine di una sessione di studio: voto su 10 solo per la verifica, poi cosa ripassare.
+  // Fine di una sessione di studio: voto su 10 per la verifica e per il compito di capitolo.
   function endStudio() {
     const kid = kidById(S.kid);
-    const unit = (S.list[0] && S.list[0].unit) || null;
+    const cap = S.cap || null;
+    const capMat = cap ? ST.MATERIE.find((m) => m.id === cap) : null;
+    const unit = cap ? null : (S.list[0] && S.list[0].unit) || null;
     const verif = !S.hints;
     const tot = S.results.length;
     const okr = S.results.filter((r) => r.result === 'perfect').length;
     const sbagliati = S.results.filter((r) => r.result !== 'perfect' && r.ex);
     let v = null, band = '';
-    if (verif && unit && tot) {
+    if (((verif && unit) || cap) && tot) {
       v = ST.voto(okr, tot);
       const st = studioState(S.kid);
-      const rec = (st[unit.id] = st[unit.id] || { n: 0, best: 0, last: 0 });
-      rec.n++; rec.last = v; rec.best = Math.max(rec.best, v); rec.ultima = ST.oggi(); delete rec.open; save();
+      const rec = cap
+        ? (st[`cap:${cap}`] = st[`cap:${cap}`] || { n: 0, best: 0, last: 0 })
+        : (st[unit.id] = st[unit.id] || { n: 0, best: 0, last: 0 });
+      rec.n++; rec.last = v; rec.best = Math.max(rec.best, v); rec.ultima = ST.oggi();
+      if (!cap) delete rec.open;
+      save();
       band = v >= 9 ? 'Ottimo: questa parte la sai.' : v >= 7 ? 'Bene: manca poco per averla tutta.'
         : v >= 6 ? 'Sufficiente: rileggi con calma i punti sbagliati.' : 'Da riprendere: rileggi e poi riprova.';
     } else {
       band = okr === tot ? 'Tutto giusto: ora puoi provare la verifica.' : 'Ripassa i punti sbagliati e riprova.';
     }
+    const titoloSess = cap
+      ? `${capMat ? capMat.icon : '📚'} Compito di fine capitolo · ${capMat ? capMat.nome : 'materia'}`
+      : unit ? `${unit.icon} ${unit.titolo}` : '';
     clearResume(kid.id);
     if (!S.logged) {
-      logSessione(kid.id, { kind: verif ? 'verifica' : 'ripasso', unit: unit && unit.id, title: unit && unit.titolo,
+      logSessione(kid.id, { kind: cap ? 'compito' : verif ? 'verifica' : 'ripasso', unit: unit && unit.id,
+        title: cap ? `Compito di ${capMat ? capMat.nome : 'materia'}` : unit && unit.titolo,
         total: tot, perfect: okr, voto: v });
       S.logged = true;
     }
@@ -996,20 +1024,23 @@
       <div class="card end">
         ${v === null ? `<div class="stars">${'⭐'.repeat(Math.max(1, Math.round((okr / Math.max(1, tot)) * 3)))}</div><h2>Ripasso fatto</h2>`
           : `<div class="grade ${v >= 7 ? 'good' : v >= 6 ? 'mid' : 'weak'}"><b>${v}</b><small>/10</small></div><h2>${esc(band)}</h2>`}
-        <p class="summary">${unit ? esc(unit.icon + ' ' + unit.titolo) : ''} · ${okr} giusti su ${tot}</p>
+        <p class="summary">${esc(titoloSess)} · ${okr} giusti su ${tot}</p>
         <p class="next-goal">Settimana: <b>${Math.min(fatte, WEEK_GOAL)}/${WEEK_GOAL}</b> appuntamenti${prossimo ? ` · prossimo premio: <b>${esc(prossimo)}</b>` : ' · settimana completa!'}</p>
         ${nuovi.length ? `<p class="unlock">🏅 Nuovo premio: <b>${esc(nuovi.join(', '))}</b></p>` : ''}
         ${sbagliati.length ? `<h3 class="section">Da ripassare</h3>
           <ol class="res">${sbagliati.map((r) => `<li><b>${esc(r.ex.prompt)}</b><br><span class="note">${esc(r.ex.explain)}</span></li>`).join('')}</ol>` : ''}
         <div class="actions center">
-          ${unit && verif ? '<button class="ok" id="again">Riprova la verifica</button>' : '<button class="ok" id="again">Ancora</button>'}
-          ${unit && verif ? '<button class="link" id="rip">Prima ripasso</button>' : unit ? '<button class="link" id="ver">Prova la verifica</button>' : ''}
+          ${cap ? '<button class="ok" id="again">Rifai il compito</button>'
+            : unit && verif ? '<button class="ok" id="again">Riprova la verifica</button>' : '<button class="ok" id="again">Ancora</button>'}
+          ${cap ? '' : unit && verif ? '<button class="link" id="rip">Prima ripasso</button>' : unit ? '<button class="link" id="ver">Prova la verifica</button>' : ''}
           <button class="link" id="menu">Menu</button>
           <button class="link" id="done">Per oggi basta</button>
         </div>
       </div>`;
     if (ttsOn(kid) && kidState(kid.id).autoRead) speak(band);
-    if (unit) {
+    if (cap) {
+      app.querySelector('#again').onclick = () => startSession(kid.id, ST.capitoloList(kid.grade, cap), { mode: 'studio', noHints: true, cap });
+    } else if (unit) {
       app.querySelector('#again').onclick = () => (verif
         ? startSession(kid.id, ST.verificaList(unit, vistiDi(kid.id, unit)), { mode: 'studio', noHints: true })
         : startSession(kid.id, ST.ripassaList(unit, 6, vistiDi(kid.id, unit)), { mode: 'studio' }));
@@ -1180,6 +1211,11 @@
                 const r = st[x.id] || {};
                 const nd = Object.keys(r.later || {}).length;
                 return `<tr class="${r.n || r.fatte || nd ? '' : 'zero'}"><td>${x.icon} ${esc(x.titolo)}${x.kind === 'pratica' ? ' <span class="tag">pratica</span>' : ''}</td><td>${r.n || 0}</td><td>${r.best ? r.best + '/10' : '–'}</td><td>${r.last ? r.last + '/10' : '–'}</td><td>${nd || '–'}</td></tr>`;
+              }).join('')}
+              ${ST.materie(k.grade).map((m) => {
+                const r = st['cap:' + m.id];
+                if (!r || !r.n) return '';
+                return `<tr><td>${m.icon} Compito di fine capitolo · ${esc(m.nome)}</td><td>${r.n}</td><td>${r.best ? r.best + '/10' : '–'}</td><td>${r.last ? r.last + '/10' : '–'}</td><td>–</td></tr>`;
               }).join('')}</tbody></table></div>
               <p class="note">Le unità seguono il registro: ${us.map((x) => esc(x.dal)).join(' · ')}.</p>` : ''}
             <label class="field">Nome del profilo su questo dispositivo

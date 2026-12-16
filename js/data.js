@@ -221,5 +221,5 @@ const ANALOGIE = [
   { id: 'a23', level: 4, q: ['Pioggia', 'diluvio', 'vento'], opts: ['uragano', 'brezza', 'nuvola', 'foglia'], a: 'uragano',
     explain: 'Il diluvio è una pioggia fortissima, l’uragano è un vento fortissimo: la stessa cosa, ma molto più intensa.' },
   { id: 'a24', level: 3, q: ['Venti', 'quattro', 'quindici'], opts: ['tre', 'cinque', 'dieci', 'dodici'], a: 'tre',
-    explain: 'Venti diviso quattro fa cinque; quindici diviso cinque fa tre.' },
+    explain: 'Venti diviso quattro fa cinque; anche quindici diviso tre fa cinque: la risposta è tre.' },
 ];

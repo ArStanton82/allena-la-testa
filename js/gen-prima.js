@@ -54,7 +54,7 @@ const GP = (() => {
   function intruso(level) {
     const k = level === 1 ? 3 : level <= 3 ? 4 : level === 4 ? 5 : level === 5 ? 6 : level === 6 ? 7 : 8;
     let ins, out, name, why;
-    if (level >= 3 && level <= 6 && Math.random() < (level === 4 ? 1 : 0.75)) {
+    if (level >= 3 && Math.random() < (level === 4 ? 1 : 0.75)) {
       const g = R.pick(SUBTLE);
       ins = R.sample(g.e, Math.min(k, g.e.length)); out = R.pick(g.out); name = g.n; why = g.why;
     } else {
@@ -89,7 +89,7 @@ const GP = (() => {
     else if (level === 5) { a = R.int(12, 40); b = a + R.int(1, 2); }
     else if (level === 6) { a = R.int(25, 70); b = a + R.int(1, 2); }
     else { a = R.int(50, 120); b = a + R.int(1, 2); }
-    const more = level === 1 ? true : Math.random() < 0.5;
+    const more = Math.random() < 0.5;
     const g = R.shuffle([a, b]);
     const target = more ? Math.max(a, b) : Math.min(a, b);
     const other = target === a ? b : a;
@@ -190,7 +190,7 @@ const GP = (() => {
       type: 'choice', big: true,
       prompt: reverse ? 'La storia è scritta all’indietro: cosa manca?' : 'Cosa manca nella storia?',
       speak: reverse ? 'Attenzione: la storia va letta da destra a sinistra. Cosa manca?' : 'Guarda la storia, da sinistra a destra. Cosa manca al posto del punto interrogativo?',
-      body: `<div class="row big story">${display.map((e) => `<span class="tok">${e}</span>`).join('<span class="arrow">➜</span>')}</div>`,
+      body: `<div class="row big story">${display.map((e) => `<span class="tok">${e}</span>`).join(`<span class="arrow">${reverse ? '⬅' : '➜'}</span>`)}</div>`,
       options: opts.map((e) => ({ html: e })), answer: opts.indexOf(ans),
       hints: [reverse ? 'Racconta la storia al contrario, partendo dalla fine.' : 'Racconta la storia: cosa succede all’inizio, cosa alla fine?',
         miss === 0 ? 'Cosa c’era prima di tutto?' : miss === st.length - 1 ? 'Come finisce la storia?' : 'Cosa succede in mezzo?'],
@@ -221,8 +221,7 @@ const GP = (() => {
       if (level === 3 && full && t < 500) continue;
       if (level === 4 && full) continue;
       if (level >= 5 && full) continue;
-      if (level === 5 && (!rowK.length || !colK.length)) continue;
-      if (level === 7 && (!rowK.length || !colK.length)) continue;
+      if (level >= 5 && (!rowK.length || !colK.length)) continue;
       best = { hidden, ask, rowK, colK, ans: cand[0] };
     }
     if (!best) return griglie(Math.max(3, level - 2));

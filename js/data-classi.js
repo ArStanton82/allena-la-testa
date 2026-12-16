@@ -219,7 +219,7 @@ const ANALOGIE_3 = [
     explain: 'Cinquanta diviso dieci fa cinque; novanta diviso dieci fa nove.' },
   { id: 't3a16', level: 3, q: ['Legno', 'tavolo', 'lana'], opts: ['maglione', 'pecora', 'filo', 'caldo'], a: 'maglione',
     explain: 'Con il legno si fa un tavolo; con la lana si fa un maglione. La pecora dà la lana, il filo è un passaggio in mezzo.' },
-  { id: 't3a17', level: 3, q: ['Orologio', 'ora', 'calendario'], opts: ['data', 'giorno', 'mese', 'tempo'], a: 'data',
+  { id: 't3a17', level: 3, q: ['Orologio', 'ora', 'calendario'], opts: ['data', 'pagina', 'previsione', 'tempo'], a: 'data',
     explain: 'L’orologio dice l’ora, il calendario dice la data.' },
   { id: 't3a18', level: 3, q: ['Cinque', 'dieci', 'sette'], opts: ['quattordici', 'dodici', 'nove', 'venti'], a: 'quattordici',
     explain: 'Cinque raddoppiato fa dieci; sette raddoppiato fa quattordici.' },

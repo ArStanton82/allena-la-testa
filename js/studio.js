@@ -21,7 +21,7 @@ const ST = (() => {
     if (base.type === 'choice') {
       const list = base.options.map((h, i) => ({ h, i }));
       const shuffled = R.shuffle(list);
-      ex.options = shuffled.map((x) => o(x.h));
+      ex.options = shuffled.map((x) => (x.h && typeof x.h === 'object' && 'html' in x.h ? x.h : o(x.h)));
       ex.answer = shuffled.findIndex((x) => x.i === base.answer);
     }
     return ex;
@@ -52,7 +52,7 @@ const ST = (() => {
         ch('Quale sillaba manca in FE__ per fare FESTA?', ['TA', 'STA', 'SA', 'STO'], 1, 'FESTA si scrive FE-STA: dopo FE viene STA.', 'Dopo FE viene un pezzo con la S.'),
         ch('Quale parola comincia con la stessa sillaba di FUMO?', ['FATA', 'FUGA', 'FELPA', 'FILO'], 1, 'FUMO comincia con FU: uguale a FUGA.', 'Prima sillaba di FUMO: F + U.'),
         ch('Quale parola NON comincia con la F?', ['FOCA', 'MELA', 'FILO', 'FATA'], 1, 'MELA comincia con M, non con la F.', 'Guarda la prima lettera di ogni parola.'),
-        ch('Quante sillabe ha la parola FATA?', ['1', '2', '3', '4'], 1, 'FATA si divide in FA-TA: due sillabe.', ['Batti le mani una volta per ogni pezzo: FA… TA.', 'Batti le mani per ogni pezzo: FA… TA.']),
+        ch('Quante sillabe ha la parola FATA?', ['1', '2', '3', '4'], 1, 'FATA si divide in FA-TA: due sillabe.', ['Batti le mani una volta per ogni pezzo: FA… TA.', 'FATA è fatta di due pezzi: FA e TA.']),
       ],
     },
     {
@@ -143,7 +143,7 @@ const ST = (() => {
         ch('Quante dita ha una mano?', ['3', '4', '5', '6'], 2, 'Una mano ha cinque dita.', 'Conta le dita di una mano tua.'),
         ch('Con quale parte cammini?', ['i piedi', 'le mani', 'le orecchie', 'i gomiti'], 0, 'Si cammina con i piedi.', 'Per muoverti in piedi usi i piedi.'),
         ch('Che cosa c’è sopra il collo?', ['la testa', 'il ginocchio', 'il piede', 'la mano'], 0, 'La testa sta sopra il collo.', 'Sopra il collo c’è la parte con occhi e bocca.'),
-        ch('Con quale parte pieghi il braccio?', ['il gomito', 'il polso', 'la spalla', 'il ginocchio'], 0, 'Pensa all’articolazione tra braccio e avambraccio.', 'Guarda il gomito, dove il braccio si piega.'),
+        ch('Con quale parte pieghi il braccio?', ['il gomito', 'il polso', 'la spalla', 'il ginocchio'], 0, 'Il braccio si piega nel gomito: è l’articolazione tra braccio e avambraccio.', 'Guarda il gomito, dove il braccio si piega.'),
         ch('Con quale parte vedi?', ['gli occhi', 'le orecchie', 'il naso', 'la bocca'], 0, 'Si vede con gli occhi.', 'Per vedere servono gli occhi.'),
         ch('Con quale parte ascolti?', ['le orecchie', 'gli occhi', 'i denti', 'le ginocchia'], 0, 'Si ascolta con le orecchie.', 'Le orecchie servono per ascoltare.'),
         ch('Quante gambe ha una persona?', ['1', '2', '3', '4'], 1, 'Una persona ha due gambe.', 'Due, come i piedi.'),
@@ -187,16 +187,16 @@ const ST = (() => {
       id: 'p-inglese', mid: 'ing', materia: 'Inglese', icon: '🇬🇧', titolo: 'Saluti e colori',
       dal: 'registro 24/09-12/11', nota: 'Saluti, cortesie e colori in inglese (con la pronuncia letta ad alta voce).',
       items: [
-        ch('Come si dice «ciao» in inglese?', ['Hello', 'Grazie', 'Scusa', 'Prego'], 0, 'Hello vuol dire ciao.', 'Marco è un maschio: he.'),
-        ch('Come si dice «grazie» in inglese?', ['Thank you', 'Hello', 'Please', 'Goodbye'], 0, 'Thank you vuol dire grazie.', 'Sono due persone: they.'),
-        ch('What colour is the sky?', ['Blue', 'Red', 'Green', 'Black'], 0, 'Il cielo è blu: blue.', 'Chi parla di sé dice I.'),
-        ch('What colour is the grass?', ['Green', 'Pink', 'White', 'Brown'], 0, 'L’erba è verde: green.', '«Loro sono»: they are.'),
-        ch('Come si dice «rosso»?', ['Red', 'Blue', 'Yellow', 'Grey'], 0, 'Red vuol dire rosso.', 'È la stagione delle foglie che cadono.'),
-        ch('Come si dice «giallo»?', ['Yellow', 'Purple', 'Orange', 'Green'], 0, 'Yellow vuol dire giallo.', 'È la stagione del freddo e della neve.'),
-        ch('«Good morning» vuol dire…', ['buongiorno', 'buonanotte', 'arrivederci', 'per favore'], 0, 'Good morning si dice al mattino: buongiorno.', 'La domanda chiede la stagione: summer, winter…'),
-        ch('«Good night» vuol dire…', ['buonanotte', 'buongiorno', 'ciao', 'grazie'], 0, 'Good night si dice la sera: buonanotte.', 'Dopo l’estate arriva la stagione delle foglie.'),
-        ch('Che colore è «white»?', ['bianco', 'nero', 'rosso', 'verde'], 0, 'White vuol dire bianco.', '«Freddo» vuol dire in inverno.'),
-        ch('«Bye bye» vuol dire…', ['arrivederci', 'buongiorno', 'grazie', 'scusa'], 0, 'Bye bye si dice quando si va via: arrivederci.', 'Per gli animali si usa it.'),
+        ch('Come si dice «ciao» in inglese?', ['Hello', 'Grazie', 'Scusa', 'Prego'], 0, 'Hello vuol dire ciao.', 'Si usa quando incontri qualcuno.'),
+        ch('Come si dice «grazie» in inglese?', ['Thank you', 'Hello', 'Please', 'Goodbye'], 0, 'Thank you vuol dire grazie.', 'È una parola di cortesia.'),
+        ch('What colour is the sky?', ['Blue', 'Red', 'Green', 'Black'], 0, 'Il cielo è blu: blue.', 'Guarda in alto in una giornata serena.'),
+        ch('What colour is the grass?', ['Green', 'Pink', 'White', 'Brown'], 0, 'L’erba è verde: green.', 'È il colore delle foglie d’erba.'),
+        ch('Come si dice «rosso»?', ['Red', 'Blue', 'Yellow', 'Grey'], 0, 'Red vuol dire rosso.', 'È il colore del pomodoro.'),
+        ch('Come si dice «giallo»?', ['Yellow', 'Purple', 'Orange', 'Green'], 0, 'Yellow vuol dire giallo.', 'È il colore del limone.'),
+        ch('«Good morning» vuol dire…', ['buongiorno', 'buonanotte', 'arrivederci', 'per favore'], 0, 'Good morning si dice al mattino: buongiorno.', 'Morning vuol dire mattina.'),
+        ch('«Good night» vuol dire…', ['buonanotte', 'buongiorno', 'ciao', 'grazie'], 0, 'Good night si dice la sera: buonanotte.', 'Night vuol dire notte.'),
+        ch('Che colore è «white»?', ['bianco', 'nero', 'rosso', 'verde'], 0, 'White vuol dire bianco.', 'È il colore della neve.'),
+        ch('«Bye bye» vuol dire…', ['arrivederci', 'buongiorno', 'grazie', 'scusa'], 0, 'Bye bye si dice quando si va via: arrivederci.', 'Si dice quando saluti andando via.'),
       ],
     },
   ];
@@ -312,9 +312,9 @@ const ST = (() => {
         ch('Quale parola contiene GLI?', ['aglio', 'angolo', 'ago', 'gola'], 0, 'AGLIO ha il digramma GLI.', 'Cerca il digramma GLI, come in AGLIO.'),
         ch('Quale parola NON contiene GN?', ['ragno', 'gnomo', 'bagno', 'globo'], 3, 'GLOBO ha GL, non GN.', 'Tre parole hanno GN, una no.'),
         ch('Quale parola NON contiene CU?', ['cuore', 'scuola', 'quaderno', 'cubo'], 2, 'QUADERNO ha QU, non CU.', 'Tre parole hanno CU, una ha QU.'),
-        ch('Scegli la grafia giusta: «il ___ » (dove ci si lava).', ['bagno', 'bagnio', 'bagnio con la doppia', 'bagno con la gli'], 0, 'Si scrive BAGNO: la I non si pronuncia ma serve.', 'BAGNO: la I non si sente ma ci vuole.'),
+        ch('Scegli la grafia giusta: «il ___ » (dove ci si lava).', ['bagno', 'bagnio', 'bagno con GN', 'bagno con la I'], 0, 'Si scrive BAGNO con il digramma GN: la G e la N stanno insieme e non c’è nessuna I.', 'BAGNO ha due lettere speciali vicine: G e N.'),
         ch('Completa: a__a (da bere).', ['cqu', 'cu', 'qu', 'cq'], 0, 'ACQUA vuole CQU, con la doppia C.', 'ACQUA: due C.'),
-        ch('Completa: fo__ (della pianta).', ['glie', 'gli', 'lie', 'gl'], 0, 'FOGLIE: dopo GLI va la E, la I non si pronuncia.', 'FOGLIE: GLI più E, e la I non si sente.'),
+        ch('Completa: fo__ (della pianta).', ['glie', 'gli', 'lie', 'gl'], 0, 'FOGLIE: dopo il gruppo GLI va la E; la I non si pronuncia ma fa parte di GLI.', 'FOGLIE: GLI più E, e la I non si sente.'),
       ],
     },
     {
@@ -448,6 +448,7 @@ const ST = (() => {
     { g: 'prima', id: 'p-coppie-additive', mid: 'mate', titolo: 'Le coppie additive', re: /coppie additive|coppia additiva|coppie che form/, idRe: /^p-lavoro-sul-quaderno-cerco/ },
     { g: 'prima', id: 'p-frasi-s', mid: 'ita', titolo: 'Leggo e completo frasi con la S', re: /fras.*\bs\b|frasi con la s|scrivere frasi/, idRe: /^p-lavoro-sul-quaderno-frase/ },
     { g: 'prima', id: 'p-lettera-s', mid: 'ita', titolo: 'La lettera S: la sento e la scrivo', re: /lettera s/, idRe: /^p-presentazione-lettera(?:-[23])?$/ },
+    { g: 'prima', id: 'p-amici', mid: 'mate', titolo: 'Gli amici del 10', re: /amici del 10|contiamo con le dita/, idRe: /^p-(amici-del-10|contiamo-dita-dieci|completiamo-sul-quaderno-amici|amici$)/ },
     { g: 'prima', id: 'p-numeri-linea', mid: 'mate', titolo: 'Numeri in ordine e sulla linea', re: /numeri in fila|esercizi sul libro di matematica|linea dei numeri/, idRe: /^p-(completiamo-pag-rosso|linea-dei-numeri)/ },
     { g: 'prima', id: 'p-presentarsi', mid: 'ing', titolo: 'Hello! Mi presento', re: /presentarsi|mi presento|copertina del quaderno d inglese/, idRe: /^p-(copertina-quaderno-inglese-presentazione|hello-presentarsi)/ },
     { g: 'prima', id: 'p-tessere', mid: 'ita', titolo: 'Compongo parole con le tessere', re: /tessere/, idRe: /^p-(esercitazione-tessere|tessere-parole)/ },
@@ -457,7 +458,7 @@ const ST = (() => {
     { g: 'prima', id: 'p-poesia-natale', mid: 'ita', titolo: 'La poesia di Natale', re: /poesia/, idRe: /^p-(completamento-controllo-poesia-natale|poesia-di-natale)/ },
     { g: 'prima', id: 'p-macchina-addizioni', mid: 'mate', titolo: 'La macchina delle addizioni', re: /macchina delle addizioni/, idRe: /^p-(macchine-addizioni|operiamo-macchine-addizioni)/ },
     { g: 'prima', id: 'p-psicomotoria', mid: 'mot', kind: 'pratica', titolo: 'Il corpo in palestra', re: /percorsi in palestra|destra e sinistra/, idRe: /^p-psicomotoria/ },
-    { g: 'prima', id: 'p-amici', mid: 'mate', titolo: 'Gli amici del 10', re: /amici del 10|contiamo con le dita/, idRe: /^p-(amici-del-10|contiamo-dita-dieci|completiamo-sul-quaderno-amici|amici$)/ },
+    { g: 'prima', id: 'p-udito', mid: 'sci', titolo: 'L’udito', re: /udito/, idRe: /^p-(continuiamo-lavoro-sull-udito|lettura-spiegazione-pagina-libro)$/ },
     { g: 'prima', id: 'p-giorni', mid: 'sto', titolo: 'Ieri, oggi, domani', re: /ieri oggi domani/, idRe: /^p-(giorni-settimana|giorni$)/ },
     { g: 'prima', id: 'p-sillabe-s', mid: 'ita', titolo: 'Le sillabe SA, SE, SI, SO, SU', re: /sa se si so su/, idRe: /^p-presentazione-sillabe(?:-2)?$/ },
     { g: 'prima', id: 'p-topologici', mid: 'geo', titolo: 'Sopra, sotto, destra e sinistra', re: /sopra sotto|indicatori spaziali|destra e sinistra/, idRe: /^p-(esercizio-sugli-indicatori-spaziali|topologici$)/ },
@@ -479,6 +480,7 @@ const ST = (() => {
     { g: 'quarta', id: 'b-reticolo', mid: 'geo', titolo: 'Il reticolo geografico', re: /reticolo geografico/, idRe: /^q-(reticolo-geografico|riepilogo-orale-dell-argomento)/ },
     { g: 'quarta', id: 'b-acqua', mid: 'sci', titolo: 'Il ciclo dell’acqua', re: /ciclo dell acqua/, idRe: /^q-ciclo-dell-acqua/ },
     { g: 'quarta', id: 'b-sumeri', mid: 'sto', titolo: 'I Sumeri', re: /sumeri/, idRe: /^q-sumeri-religione/ },
+    { g: 'quarta', id: 'q-verbo', mid: 'ita', titolo: 'Il verbo', re: /^il verbo\b/, idRe: /^q-(ripasso-verbo-funzione-struttura|continuazione-sul-verbo-lettura)$/ },
   ];
   const gruppoDi = (grade, u) => {
     const t = norm(`${u.titolo} ${u.nota}`);
@@ -660,10 +662,20 @@ const ST = (() => {
     }));
   }
   // Compito di fine capitolo: esercizi da più unità della stessa materia.
+  // Un giro a testa per unità, poi si completa: niente capitoli fatti di una sola unità.
   function capitoloList(grade, mid) {
-    const pool = [];
-    for (const u of units(grade).filter((x) => x.mid === mid && x.kind !== 'pratica')) for (const it of u.items) pool.push({ u, it });
-    return R.shuffle(pool).slice(0, CAPITOLO_LEN).map(({ u, it }, k) => ({
+    const us = units(grade).filter((x) => x.mid === mid && x.kind !== 'pratica');
+    const pile = R.shuffle(us).map((u) => ({ u, items: R.shuffle(u.items) }));
+    const scelti = [];
+    let giro = 0;
+    while (scelti.length < CAPITOLO_LEN && pile.some((x) => x.items.length)) {
+      for (const p of pile) {
+        if (scelti.length >= CAPITOLO_LEN) break;
+        if (p.items.length) scelti.push({ u: p.u, it: p.items.shift() });
+      }
+      giro++;
+    }
+    return R.shuffle(scelti).map(({ u, it }, k) => ({
       id: `${mid}-c${k}`, name: u.titolo, icon: u.icon, unit: u, item: it, gen: genItem(u, it),
     }));
   }
@@ -684,6 +696,7 @@ const ST = (() => {
   }
   // ok → si passa alla scadenza successiva; sbagliato di nuovo → si riparte da domani.
   function mark(store, unitId, itemId, ok) {
+    if (ok && !(store[unitId] && store[unitId].later && store[unitId].later[itemId])) return;
     const rec = (store[unitId] = store[unitId] || { n: 0, best: 0, last: 0 });
     rec.later = rec.later || {};
     if (!ok) { rec.later[itemId] = { s: 0, d: iso(new Date(Date.now() + 86400000)) }; return; }
@@ -719,7 +732,7 @@ const ST = (() => {
   }
 
   return {
-    units, unitById, canonicalId, migrateStore, materie, itemById,
+    units, unitById, canonicalId, migrateStore, materie, itemById, mix,
     verificaList, ripassaList, capitoloList,
     VERIFICA_LEN, CAPITOLO_LEN, voto, due, mark, oggi, MATERIE,
     settimana, calendario, passate, dataDi, isoD,

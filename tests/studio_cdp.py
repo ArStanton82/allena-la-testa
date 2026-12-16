@@ -247,6 +247,7 @@ async def main():
             await c.ev("document.querySelector('#reso').click(); 1")
             ok('ripresa: si riparte dal punto giusto', await c.ev("__app.S().i") == 2)
             ok('ripresa: risposte già date conservate', await c.ev("__app.S().results.length") == 2)
+            ok('ripresa: opzioni leggibili', await c.ev("[...document.querySelectorAll('.opt')].every(b => b.innerText.trim() && !/undefined/.test(b.innerText))"))
             await c.shot('25-studio-ripresa.png')
 
             # Ripasso dilazionato: un esercizio scaduto compare e, risolto, esce.
@@ -265,6 +266,42 @@ async def main():
             ok('ripasso dilazionato: aiutini attivi', await c.ev("!!document.querySelector('.hint-btn')"))
             await c.ev("__app.correct(); 1"); await asyncio.sleep(.8)
             ok('ripasso dilazionato: superato, esce dalla coda', await c.ev("__app.ST.due(__app.DB().kids['quarta'].studio).length") == 0)
+
+            # Ripasso da fare oggi: le scelte multiple devono avere testo (non undefined).
+            await c.ev("""(() => {
+              const k = __app.DB().kids['quarta'], sid = 'b-possessivi';
+              const it = __app.ST.unitById('quarta', sid).items.find((x) => x.type === 'choice');
+              k.studio[sid] = k.studio[sid] || { n: 0, best: 0, last: 0 };
+              k.studio[sid].later = { [it.id]: { s: 0, d: '2000-01-01' } };
+              __app.studioHome('quarta'); document.querySelector('#due').click(); return 1;
+            })()""")
+            await asyncio.sleep(.35)
+            ok('ripasso oggi: opzioni con testo', await c.ev("[...document.querySelectorAll('.opt')].length >= 2 && [...document.querySelectorAll('.opt')].every(b => b.innerText.trim() && !/undefined/.test(b.innerText))"))
+            await c.ev("__app.correct(); 1"); await asyncio.sleep(.5)
+            await c.ev("document.querySelector('.next-btn').click(); 1"); await asyncio.sleep(.3)
+
+            # Compito di fine capitolo: 10 esercizi da più unità, voto sul compito, non su una unità.
+            await c.ev("__app.studioHome('quarta'); 1")
+            primaCap = await c.ev("Object.fromEntries(Object.entries(__app.DB().kids['quarta'].studio).filter(([k, r]) => !k.startsWith('cap:') && (r.n || 0) > 0).map(([k, r]) => [k, r.n || 0]))")
+            await c.ev("document.querySelector('.cap[data-mid=mate]').click(); 1")
+            await asyncio.sleep(.3)
+            unitaCap = await c.ev("[...new Set(__app.S().list.map(x => x.unit.id))].length")
+            ok('compito: esercizi da più unità', unitaCap >= 2, unitaCap)
+            ok('compito: 10 esercizi', await c.ev("__app.S().list.length") == 10)
+            for _ in range(10):
+                await c.ev("__app.correct(); 1"); await asyncio.sleep(.25)
+                await c.ev("document.querySelector('.next-btn').click(); 1"); await asyncio.sleep(.25)
+            dopoCap = await c.ev("Object.fromEntries(Object.entries(__app.DB().kids['quarta'].studio).filter(([k, r]) => !k.startsWith('cap:') && (r.n || 0) > 0).map(([k, r]) => [k, r.n || 0]))")
+            ok('compito: nessuna unità modificata', json.dumps(primaCap) == json.dumps(dopoCap))
+            ok('compito: voto salvato sul compito', await c.ev("__app.DB().kids['quarta'].studio['cap:mate'] && __app.DB().kids['quarta'].studio['cap:mate'].n === 1 && __app.DB().kids['quarta'].studio['cap:mate'].best === 10"))
+            ok('compito: schermata di fine corretta', await c.ev("/Compito di fine capitolo/.test(document.body.innerText) && !/Riprova la verifica/.test(document.body.innerText)"))
+            await c.shot('26b-studio-capito.png')
+
+            # Unità «Gli amici del 10»: il proprio id apre proprio lei.
+            ok('unità amici: cliccabile e se stessa', await c.ev("__app.ST.unitById('prima', 'p-amici').id === 'p-amici'"))
+            # Scheda pratica: i passi sono azioni, non domande.
+            await c.ev("__app.praticaScreen('prima', __app.ST.unitById('prima', 'p-psicomotoria')); 1")
+            ok('scheda pratica: passi senza domande', await c.ev("[...document.querySelectorAll('.checklist .check span')].every(s => !s.textContent.trim().endsWith('?'))"))
 
             # Foglio stampabile.
             await c.ev("location.href = new URL('stampa.html?g=quarta&u=b-frazioni', location.href).href; 1")

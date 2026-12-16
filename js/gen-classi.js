@@ -326,7 +326,8 @@ const G2 = (() => {
   function salti(level) {
     const step = [1, 2, 5, 10, 20, 25, 50][level - 1];
     const back = level >= 2 && Math.random() < 0.35;
-    const start = back ? R.int(step * (level >= 5 ? 6 : 3), step * (level >= 5 ? 7 : 4))
+    // all'indietro si parte abbastanza in alto da non andare sotto zero in 6 numeri
+    const start = back ? R.int(step * 6, step * 7)
       : R.int(1, level <= 4 ? 10 + level * 10 : 20 + level * 5);
     const seq = R.range(6).map((i) => start + (back ? -step : step) * i);
     const miss = level === 1 ? 5 : R.int(1, 4);
@@ -367,7 +368,7 @@ const G2 = (() => {
       type: 'choice', big: true,
       prompt: reverse ? 'La storia è scritta all’indietro: cosa manca?' : 'Cosa manca nella storia?',
       speak: reverse ? 'Attenzione: la storia va letta da destra a sinistra. Cosa manca?' : 'Guarda la storia da sinistra a destra. Cosa manca al posto del punto interrogativo?',
-      body: `<div class="row big story">${display.map((e) => `<span class="tok">${e}</span>`).join('<span class="arrow">➜</span>')}</div>`,
+      body: `<div class="row big story">${display.map((e) => `<span class="tok">${e}</span>`).join(`<span class="arrow">${reverse ? '⬅' : '➜'}</span>`)}</div>`,
       options: o.options, answer: o.answer,
       hints: [reverse ? 'Racconta la storia al contrario, partendo dalla fine.' : 'Racconta la storia: cosa succede prima e cosa dopo?',
         miss === 0 ? 'Cosa c’era prima di tutto?' : miss === 3 ? 'Come finisce la storia?' : 'Cosa succede in mezzo?'],
